@@ -1,0 +1,1546 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maked by DenisLikeGPT — Каталог 8-бит игр</title>
+    <style>
+        :root {
+            --bg: #0b0e14;
+            --card: #151b26;
+            --border: #2a3447;
+            --accent: #facc15;
+            --cyan: #38bdf8;
+            --green: #22c55e;
+            --red: #ef4444;
+            --purple: #a855f7;
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: radial-gradient(circle at top, #162033 0%, var(--bg) 65%);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 36px 20px;
+        }
+
+        header {
+            text-align: center;
+            max-width: 780px;
+            margin-bottom: 40px;
+        }
+
+        .badge {
+            display: inline-block;
+            background: rgba(250, 204, 21, 0.15);
+            color: var(--accent);
+            border: 1px solid var(--accent);
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            margin-bottom: 14px;
+        }
+
+        h1 {
+            font-size: clamp(28px, 5vw, 42px);
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            margin-bottom: 10px;
+        }
+
+        h1 span {
+            color: var(--accent);
+        }
+
+        header p {
+            color: var(--muted);
+            font-size: 16px;
+            line-height: 1.5;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 24px;
+            width: 100%;
+            max-width: 1080px;
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-4px);
+            border-color: var(--accent);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+        }
+
+        .card-wip:hover {
+            border-color: var(--purple);
+        }
+
+        .preview {
+            height: 180px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .preview-session {
+            background: linear-gradient(180deg, #1d4ed8 0%, #3b82f6 65%, #f8fafc 65%, #e2e8f0 100%);
+        }
+
+        .preview-snake {
+            background-color: #05080f;
+            background-image:
+                linear-gradient(to right, rgba(34, 197, 94, 0.14) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(34, 197, 94, 0.14) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        .preview-escape {
+            background: linear-gradient(180deg, #1e1b4b 0%, #312e81 72%, #334155 72%, #1e293b 100%);
+        }
+
+        .preview-maze {
+            background: #090d16;
+        }
+
+        .preview-tetris {
+            background: linear-gradient(180deg, #0f172a 0%, #1e1b4b 100%);
+        }
+
+        .preview svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        .wip-ribbon {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            background: rgba(15, 23, 42, 0.88);
+            color: #e9d5ff;
+            border: 1px solid var(--purple);
+            font-size: 11px;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 999px;
+            letter-spacing: 0.4px;
+        }
+
+        .card-body {
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            flex-grow: 1;
+        }
+
+        .card-title {
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .tag {
+            font-size: 11px;
+            text-transform: uppercase;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-weight: 700;
+            background: rgba(56, 189, 248, 0.15);
+            color: var(--cyan);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            white-space: nowrap;
+        }
+
+        .tag-wip {
+            background: rgba(168, 85, 247, 0.15);
+            color: #d8b4fe;
+            border-color: rgba(168, 85, 247, 0.4);
+        }
+
+        .card-desc {
+            color: var(--muted);
+            font-size: 14px;
+            line-height: 1.55;
+            margin-bottom: 16px;
+            flex-grow: 1;
+        }
+
+        .controls {
+            background: rgba(11, 14, 20, 0.65);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 12px;
+            color: #cbd5e1;
+            margin-bottom: 16px;
+            line-height: 1.6;
+        }
+
+        .controls kbd {
+            background: #1e293b;
+            border: 1px solid #475569;
+            border-radius: 4px;
+            padding: 1px 5px;
+            font-family: monospace;
+            color: var(--accent);
+        }
+
+        .actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            flex: 1;
+            text-align: center;
+            text-decoration: none;
+            padding: 11px 14px;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 14px;
+            transition: opacity 0.2s ease, transform 0.1s ease;
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .btn-play {
+            background: var(--accent);
+            color: #0b0e14;
+        }
+
+        .btn-play:hover {
+            opacity: 0.9;
+        }
+
+        .btn-cpp {
+            flex: 0 0 auto;
+            background: #1e293b;
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+
+        .btn-cpp:hover {
+            border-color: var(--cyan);
+            color: var(--cyan);
+        }
+
+        .btn-soon {
+            background: rgba(30, 41, 59, 0.7);
+            color: var(--muted);
+            border: 1px dashed #475569;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+
+        footer {
+            margin-top: 48px;
+            color: var(--muted);
+            font-size: 13px;
+            text-align: center;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <div class="badge">SUSU-DEV.RU • 8-BIT ARCADE</div>
+        <h1>Maked by <span>DenisLikeGPT</span></h1>
+        <p>Студенческие ретро-аркады в браузере и исходники на C++ (WinBGIm / graphics.h).</p>
+    </header>
+
+    <main class="grid">
+
+        <!-- 1. ВРЕМЯ ОТЧИСЛЕНИЙ! -->
+        <article class="card">
+            <div class="preview preview-session">
+                <svg viewBox="0 0 320 180" xmlns="http://w3.org">
+                    <polygon points="20,117 45,35 70,117" fill="#a5f3fc" />
+                    <polygon points="55,117 85,20 115,117" fill="#67e8f9" />
+                    <rect x="65" y="18" width="190" height="22" rx="3" fill="#dc2626" stroke="#facc15"
+                        stroke-width="2" />
+                    <text x="160" y="33" fill="#ffffff" font-family="monospace" font-size="12" font-weight="bold"
+                        text-anchor="middle">SESSION TIME!</text>
+                    <rect x="35" y="85" width="24" height="32" rx="3" fill="#06b6d4" />
+                    <rect x="39" y="89" width="16" height="12" fill="#4ade80" />
+                    <rect x="130" y="55" width="18" height="16" fill="#ef4444" stroke="#facc15" />
+                    <text x="139" y="67" fill="#fff" font-family="monospace" font-size="11" font-weight="bold"
+                        text-anchor="middle">2</text>
+                    <rect x="210" y="68" width="44" height="16" fill="#22c55e" stroke="#facc15" />
+                    <text x="232" y="80" fill="#fff" font-family="monospace" font-size="10" font-weight="bold"
+                        text-anchor="middle">ЗАЧЁТ</text>
+                    <polygon points="145,132 195,132 190,149 150,149" fill="#475569" />
+                    <circle cx="158" cy="152" r="5" fill="#0f172a" />
+                    <circle cx="182" cy="152" r="5" fill="#0f172a" />
+                </svg>
+            </div>
+            <div class="card-body">
+                <div class="card-title">
+                    <span>Время отчислений!</span>
+                    <span class="tag">Аркада</span>
+                </div>
+                <p class="card-desc">
+                    Лови в тележку двойки и долги, уворачивайся от заклинаний Ледяного Короля, Огненного Декана и Лича,
+                    собирай кофе и сдавай долги в деканат!
+                </p>
+                <div class="controls">
+                    <div><kbd>A</kbd>/<kbd>D</kbd> или <kbd>←</kbd>/<kbd>→</kbd> — бег &nbsp;|&nbsp;
+                        <kbd>Shift</kbd>/<kbd>W</kbd> — рывок
+                    </div>
+                    <div><kbd>S</kbd>/<kbd>Пробел</kbd> — сдать в деканат (от 8 долгов) &nbsp;|&nbsp; <kbd>0</kbd> —
+                        настройки</div>
+                </div>
+                <div class="actions">
+                    <a href="session_time.html" class="btn btn-play">▶ Играть в браузере</a>
+                    <a href="session_time.cpp" download class="btn btn-cpp" title="Скачать исходник C++">.cpp</a>
+                </div>
+            </div>
+        </article>
+
+        <!-- 2. КИБЕР-ЗМЕЙКА 8-БИТ -->
+        <article class="card">
+            <div class="preview preview-snake">
+                <svg viewBox="0 0 320 180" xmlns="http://w3.org">
+                    <rect x="14" y="14" width="292" height="152" fill="none" stroke="#22c55e" stroke-width="2" />
+                    <rect x="75" y="22" width="170" height="22" fill="#22c55e" stroke="#facc15" stroke-width="1.5" />
+                    <text x="160" y="37" fill="#05080f" font-family="monospace" font-size="12" font-weight="bold"
+                        text-anchor="middle">КИБЕР-ЗМЕЙКА 8-БИТ</text>
+                    <circle cx="65" cy="75" r="9" fill="none" stroke="#38bdf8" stroke-width="2.5" />
+                    <circle cx="255" cy="132" r="9" fill="none" stroke="#38bdf8" stroke-width="2.5" />
+                    <rect x="100" y="98" width="16" height="16" fill="#4ade80" />
+                    <rect x="118" y="98" width="16" height="16" fill="#4ade80" />
+                    <rect x="136" y="98" width="16" height="16" fill="#4ade80" />
+                    <rect x="154" y="98" width="16" height="16" fill="#facc15" />
+                    <circle cx="205" cy="106" r="7" fill="#ef4444" />
+                    <rect x="154" y="64" width="14" height="14" fill="#facc15" />
+                </svg>
+            </div>
+            <div class="card-body">
+                <div class="card-title">
+                    <span>Кибер-Змейка 8-бит</span>
+                    <span class="tag">Классика</span>
+                </div>
+                <p class="card-desc">
+                    Неоновая змейка с телепортами, бонусами замедления и очков, выбором проходимости стен, 4 уровнями
+                    скорости и таблицей рекордов.
+                </p>
+                <div class="controls">
+                    <div><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> или <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd>
+                        <kbd>→</kbd> —
+                        движение
+                    </div>
+                    <div><kbd>T</kbd> — стены &nbsp;|&nbsp; <kbd>N</kbd> — имя &nbsp;|&nbsp; <kbd>L</kbd> — лидеры
+                        &nbsp;|&nbsp;
+                        <kbd>M</kbd> — звук
+                    </div>
+                </div>
+                <div class="actions">
+                    <a href="cyber_snake.html" class="btn btn-play">▶ Играть в браузере</a>
+                    <a href="cyber_snake.cpp" download class="btn btn-cpp" title="Скачать исходник C++">.cpp</a>
+                </div>
+            </div>
+        </article>
+
+        <!-- 3. ПОБЕГ ОТ ДЕКАНА (ЗАГЛУШКА) -->
+        <article class="card card-wip">
+            <div class="preview preview-escape">
+                <span class="wip-ribbon">В РАЗРАБОТКЕ</span>
+                <svg viewBox="0 0 320 180" xmlns="http://w3.org">
+                    <!-- Пол коридора -->
+                    <rect x="0" y="130" width="320" height="50" fill="#1e293b" />
+                    <line x1="0" y1="130" x2="320" y2="130" stroke="#475569" stroke-width="2" />
+                    <!-- Декан с приказом -->
+                    <rect x="42" y="74" width="24" height="56" rx="4" fill="#ef4444" />
+                    <circle cx="54" cy="62" r="10" fill="#fde047" />
+                    <rect x="68" y="84" width="16" height="20" fill="#ffffff" stroke="#ef4444" stroke-width="1.5" />
+                    <text x="76" y="98" fill="#ef4444" font-family="monospace" font-size="11" font-weight="bold"
+                        text-anchor="middle">!</text>
+                    <!-- Убегающий студент в прыжке -->
+                    <rect x="165" y="54" width="20" height="44" rx="4" fill="#22c55e" />
+                    <circle cx="175" cy="43" r="9" fill="#fca5a5" />
+                    <!-- Стопка курсовых (препятствие) -->
+                    <rect x="160" y="112" width="32" height="18" fill="#facc15" stroke="#ca8a04" />
+                    <line x1="160" y1="118" x2="192" y2="118" stroke="#ca8a04" />
+                    <line x1="160" y1="124" x2="192" y2="124" stroke="#ca8a04" />
+                    <!-- Турникет впереди -->
+                    <rect x="255" y="95" width="12" height="35" fill="#94a3b8" />
+                    <rect x="235" y="95" width="32" height="6" fill="#ef4444" />
+                </svg>
+            </div>
+            <div class="card-body">
+                <div class="card-title">
+                    <span>Побег от декана</span>
+                    <span class="tag tag-wip">Раннер</span>
+                </div>
+                <p class="card-desc">
+                    Бесконечный забег по коридорам университета: перепрыгивай стопки курсовых, проскальзывай под
+                    турникетами и
+                    не дай декану вручить приказ!
+                </p>
+                <div class="controls">
+                    <div><kbd>Пробел</kbd> / <kbd>↑</kbd> — прыжок &nbsp;|&nbsp; <kbd>↓</kbd> — подкат</div>
+                    <div>Бонусы: энергетик (ускорение) и справка (щит)</div>
+                </div>
+                <div class="actions">
+                    <a href="dean_escape.html" class="btn btn-play">▶ Играть в браузере</a>
+                    <a href="dean_escape.cpp" download class="btn btn-cpp" title="Скачать исходник C++">.cpp</a>
+                </div>
+            </div>
+        </article>
+
+        <!-- 4. ЛАБИРИНТЫ УЧЕБНЫХ КОРПУСОВ (ЗАГЛУШКА) -->
+        <article class="card card-wip">
+            <div class="preview preview-maze">
+                <span class="wip-ribbon">В РАЗРАБОТКЕ</span>
+                <svg viewBox="0 0 320 180" xmlns="http://w3.org">
+                    <!-- Стены лабиринта -->
+                    <rect x="30" y="20" width="260" height="140" fill="none" stroke="#38bdf8" stroke-width="3" />
+                    <path d="M30 65 H115 V110 H75" fill="none" stroke="#38bdf8" stroke-width="3" />
+                    <path d="M160 20 V85 H225 V50" fill="none" stroke="#38bdf8" stroke-width="3" />
+                    <path d="M145 160 V115 H245 V135" fill="none" stroke="#38bdf8" stroke-width="3" />
+                    <!-- Игрок -->
+                    <circle cx="55" cy="42" r="7" fill="#facc15" />
+                    <!-- Зачётка-бонус -->
+                    <rect x="132" y="42" width="12" height="15" fill="#22c55e" />
+                    <!-- Выход в аудиторию -->
+                    <rect x="255" y="122" width="26" height="30" fill="#a855f7" opacity="0.35" stroke="#a855f7"
+                        stroke-width="1.5" />
+                    <text x="268" y="141" fill="#e9d5ff" font-family="monospace" font-size="10" font-weight="bold"
+                        text-anchor="middle">404</text>
+                </svg>
+            </div>
+            <div class="card-body">
+                <div class="card-title">
+                    <span>Лабиринты корпусов</span>
+                    <span class="tag tag-wip">Головоломка</span>
+                </div>
+                <p class="card-desc">
+                    До звонка осталась минута! Найди нужную аудиторию в запутанных переходах между корпусами, собирая
+                    потерянные
+                    зачётки и ключи от лифтов.
+                </p>
+                <div class="controls">
+                    <div><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> или <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd>
+                        <kbd>→</kbd> — навигация по этажам
+                    </div>
+                    <div>Режим «Тёмный подвал» с ограниченным обзором</div>
+                </div>
+                <div class="actions">
+                    <span class="btn btn-soon">⏳ Скоро в каталоге</span>
+                </div>
+            </div>
+        </article>
+
+        <!-- 5. ТАЙМ-ТЕТРИС: ПЛАНИРОВЩИК (ЗАГЛУШКА) -->
+        <article class="card card-wip">
+            <div class="preview preview-tetris">
+                <span class="wip-ribbon">В РАЗРАБОТКЕ</span>
+                <svg viewBox="0 0 320 180" xmlns="http://w3.org">
+                    <!-- Стакан тетриса -->
+                    <rect x="105" y="15" width="110" height="150" fill="#090d16" stroke="#64748b" stroke-width="2" />
+                    <!-- Падающая Т-фигура (Курсовая) -->
+                    <rect x="145" y="30" width="18" height="18" fill="#a855f7" stroke="#090d16" />
+                    <rect x="127" y="48" width="18" height="18" fill="#a855f7" stroke="#090d16" />
+                    <rect x="145" y="48" width="18" height="18" fill="#a855f7" stroke="#090d16" />
+                    <rect x="163" y="48" width="18" height="18" fill="#a855f7" stroke="#090d16" />
+                    <!-- Нижние блоки (Сон, Пары, Лабы) -->
+                    <rect x="109" y="144" width="36" height="18" fill="#38bdf8" stroke="#090d16" />
+                    <text x="127" y="156" fill="#090d16" font-family="monospace" font-size="8" font-weight="bold"
+                        text-anchor="middle">СОН</text>
+                    <rect x="145" y="144" width="54" height="18" fill="#facc15" stroke="#090d16" />
+                    <text x="172" y="156" fill="#090d16" font-family="monospace" font-size="8" font-weight="bold"
+                        text-anchor="middle">ПАРЫ</text>
+                    <rect x="109" y="126" width="54" height="18" fill="#ef4444" stroke="#090d16" />
+                    <text x="136" y="138" fill="#ffffff" font-family="monospace" font-size="8" font-weight="bold"
+                        text-anchor="middle">ЛАБЫ</text>
+                    <rect x="181" y="126" width="30" height="18" fill="#22c55e" stroke="#090d16" />
+                    <text x="196" y="138" fill="#090d16" font-family="monospace" font-size="8" font-weight="bold"
+                        text-anchor="middle">ЕДА</text>
+                </svg>
+            </div>
+            <div class="card-body">
+                <div class="card-title">
+                    <span>Тайм-Тетрис: Сессия</span>
+                    <span class="tag tag-wip">Стратегия</span>
+                </div>
+                <p class="card-desc">
+                    Уложи в 24 часа пары, лабораторные, работу и сон! Закрывай полные линии расписания, чтобы сжечь
+                    дедлайны и
+                    не допустить выгорания.
+                </p>
+                <div class="controls">
+                    <div><kbd>←</kbd> / <kbd>→</kbd> — сдвиг блока &nbsp;|&nbsp; <kbd>↑</kbd> — поворот дела</div>
+                    <div><kbd>↓</kbd> / <kbd>Пробел</kbd> — ускорить дедлайн</div>
+                </div>
+                <div class="actions">
+                    <span class="btn btn-soon">⏳ Скоро в каталоге</span>
+                </div>
+            </div>
+        </article>
+        <!-- 6. САПЁР: ЗАЧЁТНАЯ КНИЖКА (ЗАГЛУШКА) -->
+        <article class="card card-wip">
+            <div class="preview" style="background: #0f172a;">
+                <span class="wip-ribbon">В РАЗРАБОТКЕ</span>
+                <svg viewBox="0 0 320 180" xmlns="http://w3.org">
+                    <!-- Сетка сапёра 5x3 -->
+                    <g transform="translate(65, 22)">
+                        <!-- Ряд 1 -->
+                        <rect x="0" y="0" width="34" height="34" rx="4" fill="#1e293b" stroke="#475569" />
+                        <text x="17" y="22" fill="#38bdf8" font-family="monospace" font-size="16" font-weight="bold"
+                            text-anchor="middle">1</text>
+                        <rect x="38" y="0" width="34" height="34" rx="4" fill="#334155" stroke="#64748b" />
+                        <rect x="76" y="0" width="34" height="34" rx="4" fill="#1e293b" stroke="#475569" />
+                        <text x="93" y="22" fill="#22c55e" font-family="monospace" font-size="16" font-weight="bold"
+                            text-anchor="middle">2</text>
+                        <rect x="114" y="0" width="34" height="34" rx="4" fill="#334155" stroke="#64748b" />
+                        <text x="131" y="23" fill="#facc15" font-family="monospace" font-size="15" font-weight="bold"
+                            text-anchor="middle">⚑</text>
+                        <rect x="152" y="0" width="34" height="34" rx="4" fill="#334155" stroke="#64748b" />
+                        <!-- Ряд 2 -->
+                        <rect x="0" y="38" width="34" height="34" rx="4" fill="#334155" stroke="#64748b" />
+                        <text x="17" y="61" fill="#facc15" font-family="monospace" font-size="15" font-weight="bold"
+                            text-anchor="middle">⚑</text>
+                        <rect x="38" y="38" width="34" height="34" rx="4" fill="#1e293b" stroke="#475569" />
+                        <text x="55" y="60" fill="#ef4444" font-family="monospace" font-size="16" font-weight="bold"
+                            text-anchor="middle">3</text>
+                        <rect x="76" y="38" width="34" height="34" rx="4" fill="#7f1d1d" stroke="#ef4444"
+                            stroke-width="2" />
+                        <text x="93" y="60" fill="#ffffff" font-family="monospace" font-size="15" font-weight="bold"
+                            text-anchor="middle">2</text>
+                        <rect x="114" y="38" width="34" height="34" rx="4" fill="#1e293b" stroke="#475569" />
+                        <text x="131" y="60" fill="#38bdf8" font-family="monospace" font-size="16" font-weight="bold"
+                            text-anchor="middle">1</text>
+                        <rect x="152" y="38" width="34" height="34" rx="4" fill="#334155" stroke="#64748b" />
+                        <!-- Ряд 3 -->
+                        <rect x="0" y="76" width="34" height="34" rx="4" fill="#1e293b" stroke="#475569" />
+                        <text x="17" y="98" fill="#38bdf8" font-family="monospace" font-size="16" font-weight="bold"
+                            text-anchor="middle">1</text>
+                        <rect x="38" y="76" width="34" height="34" rx="4" fill="#334155" stroke="#64748b" />
+                        <rect x="76" y="76" width="34" height="34" rx="4" fill="#334155" stroke="#64748b" />
+                        <rect x="114" y="76" width="34" height="34" rx="4" fill="#1e293b" stroke="#475569" />
+                        <rect x="152" y="76" width="34" height="34" rx="4" fill="#334155" stroke="#64748b" />
+                    </g>
+                </svg>
+            </div>
+            <div class="card-body">
+                <div class="card-title">
+                    <span>Сапёр: Зачётная книжка</span>
+                    <span class="tag tag-wip">Логика</span>
+                </div>
+                <p class="card-desc">
+                    Вычисли все скрытые пересдачи и «незачёты» по подсказкам в ведомости! Помечай опасные пары флажками
+                    и закрой
+                    сессию, не подорвавшись на комиссии.
+                </p>
+                <div class="controls">
+                    <div><kbd>ЛКМ</kbd> — открыть клетку ведомости &nbsp;|&nbsp; <kbd>ПКМ</kbd> — пометить пересдачу
+                    </div>
+                    <div>3 сложности: «Зачётная неделя», «Сессия» и «Комиссия»</div>
+                </div>
+                <div class="actions">
+                    <span class="btn btn-soon">⏳ Скоро в каталоге</span>
+                </div>
+            </div>
+        </article>
+        <!-- 7. ОБОРОНА СТИПЕНДИИ (ЗАГЛУШКА) -->
+        <article class="card card-wip">
+            <div class="preview" style="background: #0b1324;">
+                <span class="wip-ribbon">В РАЗРАБОТКЕ</span>
+                <svg viewBox="0 0 320 180" xmlns="http://w3.org">
+                    <!-- Дорожка коридора -->
+                    <path d="M0 95 H110 V55 H210 V125 H320" fill="none" stroke="#1e293b" stroke-width="28" />
+                    <path d="M0 95 H110 V55 H210 V125 H320" fill="none" stroke="#334155" stroke-width="2"
+                        stroke-dasharray="6 6" />
+                    <!-- Башня 1: Кофемашина -->
+                    <rect x="65" y="42" width="24" height="24" rx="4" fill="#f59e0b" stroke="#fef08a" />
+                    <text x="77" y="58" fill="#090d16" font-family="monospace" font-size="11" font-weight="bold"
+                        text-anchor="middle">☕</text>
+                    <!-- Башня 2: Нейросеть -->
+                    <rect x="155" y="82" width="24" height="24" rx="4" fill="#a855f7" stroke="#f3e8ff" />
+                    <text x="167" y="98" fill="#ffffff" font-family="monospace" font-size="10" font-weight="bold"
+                        text-anchor="middle">AI</text>
+                    <!-- Враги (Лаба и Курсовая) -->
+                    <rect x="28" y="85" width="20" height="20" rx="3" fill="#ef4444" />
+                    <text x="38" y="99" fill="#fff" font-family="monospace" font-size="9" font-weight="bold"
+                        text-anchor="middle">ЛБ</text>
+                    <rect x="148" y="45" width="24" height="20" rx="3" fill="#dc2626" stroke="#facc15" />
+                    <text x="160" y="58" fill="#fff" font-family="monospace" font-size="9" font-weight="bold"
+                        text-anchor="middle">КР</text>
+                    <!-- Выстрел лазера -->
+                    <line x1="167" y1="82" x2="160" y2="65" stroke="#38bdf8" stroke-width="2.5" />
+                    <!-- База (Стипендия) -->
+                    <circle cx="292" cy="125" r="14" fill="#22c55e" stroke="#facc15" stroke-width="2" />
+                    <text x="292" y="129" fill="#052e16" font-family="monospace" font-size="12" font-weight="bold"
+                        text-anchor="middle">₽</text>
+                </svg>
+            </div>
+            <div class="card-body">
+                <div class="card-title">
+                    <span>Оборона стипендии</span>
+                    <span class="tag tag-wip">Tower Defense</span>
+                </div>
+                <p class="card-desc">
+                    Защити стипендию от волн лабораторных, курсовых и босса-диплома! Расставляй вдоль коридора
+                    кофемашины,
+                    конспекты и нейросети.
+                </p>
+                <div class="controls">
+                    <div><kbd>ЛКМ</kbd> — построить или улучшить башню</div>
+                    <div><kbd>Пробел</kbd> — ускорить волну &nbsp;|&nbsp; <kbd>1–3</kbd> — выбор защиты</div>
+                </div>
+                <div class="actions">
+                    <span class="btn btn-soon">⏳ Скоро в каталоге</span>
+                </div>
+            </div>
+        </article>
+
+        <!-- 8. БИЛЕТ НА УДАЧУ (ЗАГЛУШКА) -->
+        <article class="card card-wip">
+            <div class="preview" style="background: linear-gradient(180deg, #090d16 0%, #172033 100%);">
+                <span class="wip-ribbon">В РАЗРАБОТКЕ</span>
+                <svg viewBox="0 0 320 180" xmlns="http://w3.org">
+                    <!-- Блоки-билеты -->
+                    <rect x="34" y="24" width="46" height="16" rx="2" fill="#ef4444" />
+                    <rect x="86" y="24" width="46" height="16" rx="2" fill="#f59e0b" />
+                    <rect x="138" y="24" width="46" height="16" rx="2" fill="#22c55e" />
+                    <text x="161" y="35" fill="#052e16" font-family="monospace" font-size="8" font-weight="bold"
+                        text-anchor="middle">ХАЛЯВА</text>
+                    <rect x="190" y="24" width="46" height="16" rx="2" fill="#38bdf8" />
+                    <rect x="242" y="24" width="46" height="16" rx="2" fill="#ef4444" />
+                    <rect x="60" y="46" width="46" height="16" rx="2" fill="#a855f7" />
+                    <rect x="164" y="46" width="46" height="16" rx="2" fill="#facc15" />
+                    <rect x="216" y="46" width="46" height="16" rx="2" fill="#38bdf8" />
+                    <!-- Траектория и шарик-шпаргалка -->
+                    <line x1="160" y1="145" x2="128" y2="85" stroke="#94a3b8" stroke-width="1.5"
+                        stroke-dasharray="4 4" />
+                    <circle cx="128" cy="85" r="6" fill="#facc15" />
+                    <!-- Платформа-зачётка -->
+                    <rect x="122" y="148" width="76" height="12" rx="4" fill="#38bdf8" stroke="#ffffff"
+                        stroke-width="1" />
+                    <text x="160" y="157" fill="#090d16" font-family="monospace" font-size="8" font-weight="bold"
+                        text-anchor="middle">ЗАЧЁТКА</text>
+                </svg>
+            </div>
+            <div class="card-body">
+                <div class="card-title">
+                    <span>Билет на удачу</span>
+                    <span class="tag tag-wip">Арканоид</span>
+                </div>
+                <p class="card-desc">
+                    Отбивай зачёткой шпаргалку и выбивай сложные вопросы экзамена, чтобы добраться до заветного билета
+                    «Халява»
+                    и получить автомат!
+                </p>
+                <div class="controls">
+                    <div><kbd>A</kbd>/<kbd>D</kbd>, <kbd>←</kbd>/<kbd>→</kbd> или <kbd>Мышь</kbd> — движение зачётки
+                    </div>
+                    <div><kbd>Пробел</kbd> / <kbd>ЛКМ</kbd> — запуск шпаргалки</div>
+                </div>
+                <div class="actions">
+                    <span class="btn btn-soon">⏳ Скоро в каталоге</span>
+                </div>
+            </div>
+        </article>
+
+        <!-- 9. СИЗИФОВ КАМЕНЬ: ДЕДЛАЙН (ЗАГЛУШКА) -->
+        <article class="card card-wip">
+            <div class="preview" style="background: linear-gradient(180deg, #1e1b4b 0%, #0f172a 100%);">
+                <span class="wip-ribbon">В РАЗРАБОТКЕ</span>
+                <svg viewBox="0 0 320 180" xmlns="http://w3.org">
+                    <!-- Гора-лестница к кафедре -->
+                    <polygon points="20,165 295,45 295,165" fill="#1e293b" stroke="#475569" stroke-width="1.5" />
+                    <!-- Дверь кафедры наверху -->
+                    <rect x="262" y="18" width="22" height="27" fill="#facc15" />
+                    <text x="273" y="14" fill="#facc15" font-family="monospace" font-size="8" font-weight="bold"
+                        text-anchor="middle">КАФЕДРА</text>
+                    <!-- Огромный ком отчётов -->
+                    <circle cx="152" cy="92" r="24" fill="#cbd5e1" stroke="#64748b" stroke-width="2" />
+                    <text x="152" y="95" fill="#0f172a" font-family="monospace" font-size="9" font-weight="bold"
+                        text-anchor="middle">ОТЧЁТЫ</text>
+                    <!-- Толкающий студент -->
+                    <rect x="112" y="102" width="16" height="28" rx="3" fill="#22c55e" transform="rotate(20 120 116)" />
+                    <circle cx="122" cy="92" r="8" fill="#fca5a5" />
+                    <!-- Индикатор таймера -->
+                    <rect x="24" y="20" width="90" height="10" rx="5" fill="#334155" />
+                    <rect x="24" y="20" width="58" height="10" rx="5" fill="#ef4444" />
+                    <text x="24" y="42" fill="#fca5a5" font-family="monospace" font-size="9" font-weight="bold">23:59
+                        ДЕДЛАЙН</text>
+                </svg>
+            </div>
+            <div class="card-body">
+                <div class="card-title">
+                    <span>Сизифов дедлайн</span>
+                    <span class="tag tag-wip">Кликер</span>
+                </div>
+                <p class="card-desc">
+                    Закати огромный ком из лабораторных и отчётов наверх к кафедре до 23:59, но вовремя замирай, когда
+                    преподаватель оборачивается!
+                </p>
+                <div class="controls">
+                    <div><kbd>Пробел</kbd> / <kbd>ЛКМ</kbd> (быстро нажимать) — толкать в гору</div>
+                    <div>Отпустить кнопки — притвориться, что всё давно готово</div>
+                </div>
+                <div class="actions">
+                    <span class="btn btn-soon">⏳ Скоро в каталоге</span>
+                </div>
+            </div>
+        </article>
+        <!-- 10. БУДИЛЬНИК: ПЕРВАЯ ПАРА (ЗАГЛУШКА) -->
+        <article class="card card-wip">
+            <div class="preview" style="background: linear-gradient(180deg, #1e1b4b 0%, #312e81 100%);">
+                <span class="wip-ribbon">В РАЗРАБОТКЕ</span>
+                <svg viewBox="0 0 320 180" xmlns="http://w3.org">
+                    <!-- Будильник -->
+                    <circle cx="160" cy="86" r="34" fill="#ef4444" stroke="#facc15" stroke-width="3" />
+                    <circle cx="160" cy="86" r="26" fill="#0f172a" />
+                    <!-- Звоночки сверху -->
+                    <path d="M126 56 L142 46" stroke="#facc15" stroke-width="5" stroke-linecap="round" />
+                    <path d="M194 56 L178 46" stroke="#facc15" stroke-width="5" stroke-linecap="round" />
+                    <!-- Время 07:59 -->
+                    <text x="160" y="91" fill="#facc15" font-family="monospace" font-size="14" font-weight="bold"
+                        text-anchor="middle">07:59</text>
+                    <!-- Волны звона -->
+                    <path d="M110 72 Q100 86 110 100" fill="none" stroke="#38bdf8" stroke-width="2.5" />
+                    <path d="M210 72 Q220 86 210 100" fill="none" stroke="#38bdf8" stroke-width="2.5" />
+                    <!-- Кнопки QTE -->
+                    <rect x="92" y="136" width="28" height="24" rx="4" fill="#22c55e" />
+                    <text x="106" y="152" fill="#052e16" font-family="monospace" font-size="13" font-weight="bold"
+                        text-anchor="middle">W</text>
+                    <rect x="146" y="136" width="28" height="24" rx="4" fill="#facc15" />
+                    <text x="160" y="152" fill="#0b0e14" font-family="monospace" font-size="13" font-weight="bold"
+                        text-anchor="middle">E</text>
+                    <rect x="200" y="136" width="28" height="24" rx="4" fill="#38bdf8" />
+                    <text x="214" y="152" fill="#0b0e14" font-family="monospace" font-size="13" font-weight="bold"
+                        text-anchor="middle">D</text>
+                </svg>
+            </div>
+            <div class="card-body">
+                <div class="card-title">
+                    <span>Будильник: Первая пара</span>
+                    <span class="tag tag-wip">Ритм / QTE</span>
+                </div>
+                <p class="card-desc">
+                    Прозвенел пятый будильник, а пара через 15 минут! Успей заварить кофе, собрать рюкзак и добежать до
+                    маршрутки, вовремя прожимая комбо клавиш.
+                </p>
+                <div class="controls">
+                    <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>E</kbd> — утренние действия в ритм
+                    </div>
+                    <div><kbd>Пробел</kbd> — хлопнуть по будильнику</div>
+                </div>
+                <div class="actions">
+                    <span class="btn btn-soon">⏳ Скоро в каталоге</span>
+                </div>
+            </div>
+        </article>
+
+        <!-- 11. СПИШИ, ПОКА НЕ ВИДИТ (ЗАГЛУШКА) -->
+        <article class="card card-wip">
+            <div class="preview" style="background: #0f172a;">
+                <span class="wip-ribbon">В РАЗРАБОТКЕ</span>
+                <svg viewBox="0 0 320 180" xmlns="http://w3.org">
+                    <!-- Доска и препод -->
+                    <rect x="95" y="16" width="130" height="32" fill="#064e3b" stroke="#f59e0b" stroke-width="2" />
+                    <circle cx="160" cy="54" r="10" fill="#ef4444" />
+                    <!-- Конус зрения преподавателя -->
+                    <polygon points="160,64 95,155 155,155" fill="#ef4444" opacity="0.22" />
+                    <!-- Парты внизу -->
+                    <rect x="115" y="130" width="42" height="18" rx="2" fill="#334155" stroke="#64748b" />
+                    <rect x="175" y="130" width="42" height="18" rx="2" fill="#334155" stroke="#22c55e" />
+                    <text x="196" y="142" fill="#4ade80" font-family="monospace" font-size="8" font-weight="bold"
+                        text-anchor="middle">ОТЛИЧНИК</text>
+                    <!-- Луч списывания -->
+                    <line x1="157" y1="139" x2="175" y2="139" stroke="#facc15" stroke-width="2.5"
+                        stroke-dasharray="3 2" />
+                </svg>
+            </div>
+            <div class="card-body">
+                <div class="card-title">
+                    <span>Спиши, пока не видит</span>
+                    <span class="tag tag-wip">Стелс</span>
+                </div>
+                <p class="card-desc">
+                    Контрольная в самом разгаре! Зажимай кнопку, чтобы списать формулу у соседа-отличника, и замирай,
+                    когда
+                    взгляд преподавателя накрывает твой ряд.
+                </p>
+                <div class="controls">
+                    <div><kbd>Пробел</kbd> / <kbd>ЛКМ</kbd> (удерживать) — списывать</div>
+                    <div>Отпустить — сделать умный вид в тетрадь</div>
+                </div>
+                <div class="actions">
+                    <span class="btn btn-soon">⏳ Скоро в каталоге</span>
+                </div>
+            </div>
+        </article>
+
+        <!-- 12. БАШНЯ ИЗ ШПАРГАЛОК (ЗАГЛУШКА) -->
+        <article class="card card-wip">
+            <div class="preview" style="background: linear-gradient(180deg, #090d16 0%, #1e293b 100%);">
+                <span class="wip-ribbon">В РАЗРАБОТКЕ</span>
+                <svg viewBox="0 0 320 180" xmlns="http://w3.org">
+                    <!-- Парта -->
+                    <rect x="55" y="148" width="210" height="12" rx="3" fill="#b45309" />
+                    <!-- Стопка шпаргалок -->
+                    <rect x="115" y="128" width="90" height="20" rx="2" fill="#f8fafc" stroke="#64748b" />
+                    <text x="160" y="141" fill="#0f172a" font-family="monospace" font-size="9" font-weight="bold"
+                        text-anchor="middle">БОМБА №1</text>
+                    <rect x="122" y="108" width="82" height="20" rx="2" fill="#fef08a" stroke="#ca8a04" />
+                    <text x="163" y="121" fill="#713f12" font-family="monospace" font-size="9" font-weight="bold"
+                        text-anchor="middle">ГАРМОШКА</text>
+                    <rect x="112" y="88" width="86" height="20" rx="2" fill="#bae6fd" stroke="#0284c7" />
+                    <text x="155" y="101" fill="#0c4a6e" font-family="monospace" font-size="9" font-weight="bold"
+                        text-anchor="middle">ФОРМУЛЫ</text>
+                    <!-- Падающий блок сверху -->
+                    <rect x="132" y="32" width="76" height="20" rx="2" fill="#facc15" stroke="#ffffff" />
+                    <text x="170" y="45" fill="#090d16" font-family="monospace" font-size="9" font-weight="bold"
+                        text-anchor="middle">БИЛЕТ 24</text>
+                </svg>
+            </div>
+            <div class="card-body">
+                <div class="card-title">
+                    <span>Башня из шпаргалок</span>
+                    <span class="tag tag-wip">Баланс</span>
+                </div>
+                <p class="card-desc">
+                    Сложи на парте самую высокую башню из «гармошек», «бомб» и конспектов до начала экзамена, чтобы она
+                    не
+                    рухнула прямо под ноги комиссии!
+                </p>
+                <div class="controls">
+                    <div><kbd>Пробел</kbd> / <kbd>ЛКМ</kbd> — сбросить шпаргалку</div>
+                    <div>Точное попадание в центр даёт комбо-множитель</div>
+                </div>
+                <div class="actions">
+                    <span class="btn btn-soon">⏳ Скоро в каталоге</span>
+                </div>
+            </div>
+        </article>
+
+        <!-- 13. ДОШИРАК-АРЕНА: ВЫЖИВАНИЕ В ОБЩАГЕ (ЗАГЛУШКА) -->
+        <article class="card card-wip">
+            <div class="preview" style="background: #0c111d;">
+                <span class="wip-ribbon">В РАЗРАБОТКЕ</span>
+                <svg viewBox="0 0 320 180" xmlns="http://w3.org">
+                    <!-- Комната общаги -->
+                    <rect x="24" y="18" width="272" height="144" rx="6" fill="none" stroke="#475569" stroke-width="2" />
+                    <!-- Чайник в центре -->
+                    <rect x="142" y="72" width="36" height="36" rx="6" fill="#f59e0b" stroke="#fef08a"
+                        stroke-width="2" />
+                    <text x="160" y="94" fill="#0b0e14" font-family="monospace" font-size="10" font-weight="bold"
+                        text-anchor="middle">95°C</text>
+                    <!-- Наступающие соседи -->
+                    <circle cx="62" cy="48" r="9" fill="#ef4444" />
+                    <circle cx="258" cy="52" r="9" fill="#ef4444" />
+                    <circle cx="68" cy="134" r="9" fill="#ef4444" />
+                    <circle cx="252" cy="130" r="9" fill="#a855f7" />
+                    <!-- Выстрелы тапком -->
+                    <line x1="142" y1="82" x2="80" y2="54" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4 3" />
+                    <line x1="178" y1="98" x2="236" y2="124" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4 3" />
+                </svg>
+            </div>
+            <div class="card-body">
+                <div class="card-title">
+                    <span>Доширак-Арена</span>
+                    <span class="tag tag-wip">Экшен</span>
+                </div>
+                <p class="card-desc">
+                    Защищай кипящий чайник в центре комнаты общаги 3 минуты, отбиваясь тапками от голодных соседей и
+                    коменданта,
+                    чтобы заварить заветную лапшу!
+                </p>
+                <div class="controls">
+                    <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> — движение &nbsp;|&nbsp; <kbd>Мышь</kbd> +
+                        <kbd>ЛКМ</kbd> — бросок тапка
+                    </div>
+                    <div><kbd>E</kbd> — подкинуть угля в чайник</div>
+                </div>
+                <div class="actions">
+                    <span class="btn btn-soon">⏳ Скоро в каталоге</span>
+                </div>
+            </div>
+        </article>
+
+        <!-- 14. АНТИПЛАГИАТ: БИТВА ЗА ПРОЦЕНТЫ (ЗАГЛУШКА) -->
+        <article class="card card-wip">
+            <div class="preview" style="background: #05080f;">
+                <span class="wip-ribbon">В РАЗРАБОТКЕ</span>
+                <svg viewBox="0 0 320 180" xmlns="http://w3.org">
+                    <!-- Коридор пакмана -->
+                    <line x1="20" y1="52" x2="300" y2="52" stroke="#3b82f6" stroke-width="3" />
+                    <line x1="20" y1="128" x2="300" y2="128" stroke="#3b82f6" stroke-width="3" />
+                    <!-- Точки уникальности -->
+                    <circle cx="145" cy="90" r="4" fill="#facc15" />
+                    <circle cx="175" cy="90" r="4" fill="#facc15" />
+                    <circle cx="205" cy="90" r="4" fill="#facc15" />
+                    <!-- Пакман-студент -->
+                    <path d="M90 90 L112 74 A24 24 0 1 0 112 106 Z" fill="#22c55e" />
+                    <!-- Призрак Антиплагиат -->
+                    <path d="M238 106 V84 A16 16 0 0 1 270 84 V106 L262 100 L254 106 L246 100 Z" fill="#ef4444" />
+                    <circle cx="248" cy="84" r="3" fill="#fff" />
+                    <circle cx="260" cy="84" r="3" fill="#fff" />
+                    <text x="160" y="34" fill="#4ade80" font-family="monospace" font-size="12" font-weight="bold"
+                        text-anchor="middle">УНИКАЛЬНОСТЬ: 78%</text>
+                </svg>
+            </div>
+            <div class="card-body">
+                <div class="card-title">
+                    <span>Антиплагиат: 80%</span>
+                    <span class="tag tag-wip">Аркада</span>
+                </div>
+                <p class="card-desc">
+                    Собери по лабиринту все синонимы и уникальные абзацы диплома, убегая от красных призраков
+                    «Заимствование», «Цитирование»
+                    и «Нейросеть»!
+                </p>
+                <div class="controls">
+                    <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> или
+                        <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> —
+                        навигация
+                    </div>
+                    <div>Бонус «Синонимайзер» позволяет съесть призраков</div>
+                </div>
+                <div class="actions">
+                    <span class="btn btn-soon">⏳ Скоро в каталоге</span>
+                </div>
+            </div>
+        </article>
+
+        <!-- 15. ЛИФТ ГЛАВНОГО КОРПУСА (ЗАГЛУШКА) -->
+        <article class="card card-wip">
+            <div class="preview" style="background: linear-gradient(180deg, #090d16 0%, #172033 100%);">
+                <span class="wip-ribbon">В РАЗРАБОТКЕ</span>
+                <svg viewBox="0 0 320 180" xmlns="http://w3.org">
+                    <!-- Шахта лифта -->
+                    <rect x="115" y="14" width="90" height="152" fill="#0f172a" stroke="#475569" stroke-width="2" />
+                    <line x1="160" y1="14" x2="160" y2="54" stroke="#64748b" stroke-width="2" />
+                    <!-- Кабина лифта -->
+                    <rect x="123" y="54" width="74" height="58" rx="4" fill="#1e293b" stroke="#facc15"
+                        stroke-width="2.5" />
+                    <rect x="131" y="61" width="58" height="14" rx="2" fill="#090d16" />
+                    <text x="160" y="71" fill="#4ade80" font-family="monospace" font-size="9" font-weight="bold"
+                        text-anchor="middle">4/8 ЧЕЛ</text>
+                    <!-- Пассажиры в кабине -->
+                    <circle cx="144" cy="90" r="6" fill="#38bdf8" />
+                    <circle cx="160" cy="90" r="6" fill="#22c55e" />
+                    <circle cx="176" cy="90" r="6" fill="#facc15" />
+                    <!-- Кнопки этажей справа -->
+                    <rect x="220" y="34" width="66" height="22" rx="4" fill="#1e293b" stroke="#ef4444" />
+                    <text x="253" y="48" fill="#fca5a5" font-family="monospace" font-size="10" font-weight="bold"
+                        text-anchor="middle">7 ЭТАЖ</text>
+                    <rect x="220" y="68" width="66" height="22" rx="4" fill="#1e293b" stroke="#facc15" />
+                    <text x="253" y="82" fill="#fef08a" font-family="monospace" font-size="10" font-weight="bold"
+                        text-anchor="middle">5 ЭТАЖ</text>
+                    <rect x="220" y="102" width="66" height="22" rx="4" fill="#1e293b" stroke="#22c55e" />
+                    <text x="253" y="116" fill="#86efac" font-family="monospace" font-size="10" font-weight="bold"
+                        text-anchor="middle">3 ЭТАЖ</text>
+                </svg>
+            </div>
+            <div class="card-body">
+                <div class="card-title">
+                    <span>Лифт главного корпуса</span>
+                    <span class="tag tag-wip">Менеджмент</span>
+                </div>
+                <p class="card-desc">
+                    Час пик в 8:25! Управляй единственным рабочим лифтом главного корпуса, развози студентов и
+                    преподавателей по
+                    этажам и не допускай перегруза.
+                </p>
+                <div class="controls">
+                    <div><kbd>W</kbd>/<kbd>S</kbd> или <kbd>↑</kbd>/<kbd>↓</kbd> — выбор этажа &nbsp;|&nbsp;
+                        <kbd>Пробел</kbd> —
+                        двери
+                    </div>
+                    <div>Преподаватели дают бонус времени за быструю доставку</div>
+                </div>
+                <div class="actions">
+                    <span class="btn btn-soon">⏳ Скоро в каталоге</span>
+                </div>
+            </div>
+        </article>
+        <!-- 16. КАЛЬКУЛЯТОР-МАРИО: ПРЫЖОК ЗА СТИПЕНДИЕЙ (ЗАГЛУШКА) -->
+        <article class="card card-wip">
+            <div class="preview"
+                style="background: linear-gradient(180deg, #1d4ed8 0%, #3b82f6 78%, #15803d 78%, #166534 100%);">
+                <span class="wip-ribbon">В РАЗРАБОТКЕ</span>
+                <svg viewBox="0 0 320 180" xmlns="http://w3.org">
+                    <!-- Блок-вопрос и кирпичи -->
+                    <rect x="65" y="65" width="22" height="22" fill="#b45309" stroke="#fef08a" />
+                    <rect x="87" y="65" width="22" height="22" fill="#facc15" stroke="#ffffff" />
+                    <text x="98" y="81" fill="#0b0e14" font-family="monospace" font-size="14" font-weight="bold"
+                        text-anchor="middle">?</text>
+                    <rect x="109" y="65" width="22" height="22" fill="#b45309" stroke="#fef08a" />
+                    <!-- Монета-балл БРС -->
+                    <circle cx="98" cy="40" r="9" fill="#facc15" stroke="#fef08a" stroke-width="2" />
+                    <text x="98" y="44" fill="#713f12" font-family="monospace" font-size="9" font-weight="bold"
+                        text-anchor="middle">+5</text>
+                    <!-- Прыгающий студент -->
+                    <rect x="90" y="96" width="16" height="26" rx="3" fill="#ef4444" />
+                    <circle cx="98" cy="87" r="7" fill="#fca5a5" />
+                    <!-- Флагшток АВТОМАТ -->
+                    <line x1="255" y1="30" x2="255" y2="140" stroke="#e2e8f0" stroke-width="3" />
+                    <polygon points="255,32 212,44 255,56" fill="#22c55e" />
+                    <text x="236" y="47" fill="#052e16" font-family="monospace" font-size="7" font-weight="bold"
+                        text-anchor="middle">АВТОМАТ</text>
+                </svg>
+            </div>
+            <div class="card-body">
+                <div class="card-title">
+                    <span>Прыжок за стипендией</span>
+                    <span class="tag tag-wip">Платформер</span>
+                </div>
+                <p class="card-desc">
+                    Прыгай по парящим партам, выбивай бонусные баллы БРС из блоков с вопросами, перепрыгивай «неуды» и
+                    доберись
+                    до флажка «АВТОМАТ»!
+                </p>
+                <div class="controls">
+                    <div><kbd>A</kbd>/<kbd>D</kbd> или <kbd>←</kbd>/<kbd>→</kbd> — бег &nbsp;|&nbsp;
+                        <kbd>Пробел</kbd>/<kbd>W</kbd> — прыжок
+                    </div>
+                    <div>Собери 100 баллов БРС для повышенной стипендии</div>
+                </div>
+                <div class="actions">
+                    <span class="btn btn-soon">⏳ Скоро в каталоге</span>
+                </div>
+            </div>
+        </article>
+
+        <!-- 17. ОЧЕРЕДЬ В СТОЛОВУЮ (ЗАГЛУШКА) -->
+        <article class="card card-wip">
+            <div class="preview" style="background: #111827;">
+                <span class="wip-ribbon">В РАЗРАБОТКЕ</span>
+                <svg viewBox="0 0 320 180" xmlns="http://w3.org">
+                    <!-- Раздача и касса -->
+                    <rect x="24" y="22" width="272" height="26" rx="4" fill="#f59e0b" />
+                    <text x="160" y="39" fill="#0b0e14" font-family="monospace" font-size="11" font-weight="bold"
+                        text-anchor="middle">РАЗДАЧА • ОСТАЛОСЬ 04:12</text>
+                    <!-- Столики -->
+                    <rect x="52" y="75" width="44" height="24" rx="4" fill="#334155" stroke="#64748b" />
+                    <rect x="224" y="75" width="44" height="24" rx="4" fill="#334155" stroke="#64748b" />
+                    <rect x="138" y="115" width="44" height="24" rx="4" fill="#334155" stroke="#64748b" />
+                    <!-- Игрок с подносом -->
+                    <circle cx="112" cy="88" r="9" fill="#22c55e" />
+                    <rect x="102" y="72" width="20" height="8" rx="2" fill="#38bdf8" />
+                    <!-- Очередь из студентов -->
+                    <circle cx="185" cy="64" r="8" fill="#ef4444" />
+                    <circle cx="205" cy="64" r="8" fill="#a855f7" />
+                    <circle cx="225" cy="64" r="8" fill="#facc15" />
+                </svg>
+            </div>
+            <div class="card-body">
+                <div class="card-title">
+                    <span>Очередь в столовую</span>
+                    <span class="tag tag-wip">Аркада</span>
+                </div>
+                <p class="card-desc">
+                    Большая перемена всего 15 минут! Лавируй между столиками, успей схватить сосиску в тесте с компотом
+                    и
+                    добежать до пары, не пролив суп.
+                </p>
+                <div class="controls">
+                    <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> — маневры с подносом</div>
+                    <div><kbd>Shift</kbd> — рывок (осторожно, можно расплескать!)</div>
+                </div>
+                <div class="actions">
+                    <span class="btn btn-soon">⏳ Скоро в каталоге</span>
+                </div>
+            </div>
+        </article>
+
+        <!-- 18. МОРСКОЙ БОЙ: АВТОМАТ НА ЛЕКЦИИ (ЗАГЛУШКА) -->
+        <article class="card card-wip">
+            <div class="preview" style="background: #090d16;">
+                <span class="wip-ribbon">В РАЗРАБОТКЕ</span>
+                <svg viewBox="0 0 320 180" xmlns="http://w3.org">
+                    <!-- Тетрадный лист в клетку -->
+                    <rect x="65" y="18" width="190" height="144" rx="4" fill="#0f172a" stroke="#38bdf8"
+                        stroke-width="2" />
+                    <g stroke="#1e293b" stroke-width="1">
+                        <line x1="103" y1="18" x2="103" y2="162" />
+                        <line x1="141" y1="18" x2="141" y2="162" />
+                        <line x1="179" y1="18" x2="179" y2="162" />
+                        <line x1="217" y1="18" x2="217" y2="162" />
+                        <line x1="65" y1="54" x2="255" y2="54" />
+                        <line x1="65" y1="90" x2="255" y2="90" />
+                        <line x1="65" y1="126" x2="255" y2="126" />
+                    </g>
+                    <!-- Попадания и промахи -->
+                    <text x="122" y="42" fill="#22c55e" font-family="monospace" font-size="18" font-weight="bold"
+                        text-anchor="middle">+</text>
+                    <text x="160" y="78" fill="#22c55e" font-family="monospace" font-size="18" font-weight="bold"
+                        text-anchor="middle">+</text>
+                    <text x="198" y="114" fill="#ef4444" font-family="monospace" font-size="16" font-weight="bold"
+                        text-anchor="middle">✕</text>
+                    <circle cx="84" cy="144" r="4" fill="#64748b" />
+                </svg>
+            </div>
+            <div class="card-body">
+                <div class="card-title">
+                    <span>Бой за автомат на лекции</span>
+                    <span class="tag tag-wip">Стратегия</span>
+                </div>
+                <p class="card-desc">
+                    Тетрадная дуэль с преподавателем на задней парте: вычисли все спрятанные «плюсики» посещаемости
+                    раньше, чем
+                    препод заметит твой телефон!
+                </p>
+                <div class="controls">
+                    <div><kbd>ЛКМ</kbd> — проверить клетку ведомости</div>
+                    <div><kbd>R</kbd> — повернуть свой конспект при расстановке</div>
+                </div>
+                <div class="actions">
+                    <span class="btn btn-soon">⏳ Скоро в каталоге</span>
+                </div>
+            </div>
+        </article>
+
+        <!-- 19. ФИЛВОРД: ВЫЖИВАНИЕ НА СЕМИНАРЕ (ЗАГЛУШКА) -->
+        <article class="card card-wip">
+            <div class="preview" style="background: linear-gradient(180deg, #1e1b4b 0%, #0f172a 100%);">
+                <span class="wip-ribbon">В РАЗРАБОТКЕ</span>
+                <svg viewBox="0 0 320 180" xmlns="http://w3.org">
+                    <!-- Выделенное слово -->
+                    <rect x="66" y="68" width="188" height="34" rx="8" fill="#a855f7" opacity="0.35" stroke="#a855f7"
+                        stroke-width="2" />
+                    <!-- Буквы -->
+                    <g fill="#f1f5f9" font-family="monospace" font-size="18" font-weight="bold" text-anchor="middle">
+                        <text x="85" y="45">К</text><text x="122" y="45">О</text><text x="160" y="45">Д</text><text
+                            x="198" y="45">Ы</text><text x="235" y="45">Я</text>
+                        <text x="85" y="91" fill="#facc15">З</text><text x="122" y="91" fill="#facc15">А</text><text
+                            x="160" y="91" fill="#facc15">Ч</text><text x="198" y="91" fill="#facc15">Ё</text><text
+                            x="235" y="91" fill="#facc15">Т</text>
+                        <text x="85" y="137">Л</text><text x="122" y="137">А</text><text x="160" y="137">Б</text><text
+                            x="198" y="137">А</text><text x="235" y="137">С</text>
+                    </g>
+                </svg>
+            </div>
+            <div class="card-body">
+                <div class="card-title">
+                    <span>Словарь семинариста</span>
+                    <span class="tag tag-wip">Слова</span>
+                </div>
+                <p class="card-desc">
+                    Препод вызвал к доске без подготовки! За 30 секунд соедини умные термины из сетки букв, чтобы
+                    собрать
+                    научный ответ и спасти репутацию.
+                </p>
+                <div class="controls">
+                    <div><kbd>ЛКМ</kbd> (провести по буквам) — собрать термин</div>
+                    <div>Чем длиннее научное слово, тем выше оценка</div>
+                </div>
+                <div class="actions">
+                    <span class="btn btn-soon">⏳ Скоро в каталоге</span>
+                </div>
+            </div>
+        </article>
+
+        <!-- 20. СИМУЛЯТОР ВАЙ-ФАЯ В АУДИТОРИИ (ЗАГЛУШКА) -->
+        <article class="card card-wip">
+            <div class="preview" style="background: linear-gradient(180deg, #090d16 0%, #172033 100%);">
+                <span class="wip-ribbon">В РАЗРАБОТКЕ</span>
+                <svg viewBox="0 0 320 180" xmlns="http://w3.org">
+                    <!-- Бетонные стены-препятствия -->
+                    <rect x="135" y="0" width="24" height="58" fill="#475569" stroke="#94a3b8" />
+                    <rect x="135" y="112" width="24" height="68" fill="#475569" stroke="#94a3b8" />
+                    <rect x="235" y="0" width="24" height="82" fill="#475569" stroke="#94a3b8" />
+                    <rect x="235" y="136" width="24" height="44" fill="#475569" stroke="#94a3b8" />
+                    <!-- Пакет данных (самолётик) -->
+                    <polygon points="62,84 88,92 62,100 68,92" fill="#38bdf8" />
+                    <!-- Волны сигнала -->
+                    <path d="M94 84 Q102 92 94 100" fill="none" stroke="#22c55e" stroke-width="2" />
+                    <path d="M100 80 Q111 92 100 104" fill="none" stroke="#22c55e" stroke-width="2" />
+                </svg>
+            </div>
+            <div class="card-body">
+                <div class="card-title">
+                    <span>Пакет до роутера</span>
+                    <span class="tag tag-wip">Хардкор</span>
+                </div>
+                <p class="card-desc">
+                    На кафедре ловит только 1 деление Wi-Fi! Проведи пакет данных через несущие стены и помехи чужих
+                    ноутбуков,
+                    чтобы успеть загрузить файл в Moodle.
+                </p>
+                <div class="controls">
+                    <div><kbd>Пробел</kbd> / <kbd>ЛКМ</kbd> — подбросить сигнал выше</div>
+                    <div>Собери 100% загрузки файла до обрыва связи</div>
+                </div>
+                <div class="actions">
+                    <span class="btn btn-soon">⏳ Скоро в каталоге</span>
+                </div>
+            </div>
+        </article>
+
+        <!-- 21. КОНВЕЙЕР КУРСОВЫХ: НОЧЬ НОРМОКОНТРОЛЯ (ЗАГЛУШКА) -->
+        <article class="card card-wip">
+            <div class="preview" style="background: linear-gradient(180deg, #0f172a 0%, #1e1b4b 100%);">
+                <span class="wip-ribbon">В РАЗРАБОТКЕ</span>
+                <svg viewBox="0 0 320 180" xmlns="http://w3.org">
+                    <!-- Лента конвейера -->
+                    <rect x="20" y="96" width="280" height="14" rx="7" fill="#334155" stroke="#64748b"
+                        stroke-width="1.5" />
+                    <circle cx="40" cy="103" r="3" fill="#94a3b8" />
+                    <circle cx="100" cy="103" r="3" fill="#94a3b8" />
+                    <circle cx="160" cy="103" r="3" fill="#94a3b8" />
+                    <circle cx="220" cy="103" r="3" fill="#94a3b8" />
+                    <circle cx="280" cy="103" r="3" fill="#94a3b8" />
+                    <!-- Листы диплома на ленте -->
+                    <rect x="76" y="48" width="46" height="44" rx="3" fill="#f8fafc" stroke="#22c55e"
+                        stroke-width="2" />
+                    <text x="99" y="74" fill="#15803d" font-family="monospace" font-size="11" font-weight="bold"
+                        text-anchor="middle">14pt</text>
+                    <rect x="192" y="48" width="46" height="44" rx="3" fill="#fef08a" stroke="#ef4444"
+                        stroke-width="2" />
+                    <text x="215" y="74" fill="#dc2626" font-family="monospace" font-size="10" font-weight="bold"
+                        text-anchor="middle">Comic</text>
+                    <!-- Направления сортировки -->
+                    <text x="72" y="142" fill="#4ade80" font-family="monospace" font-size="10" font-weight="bold"
+                        text-anchor="middle">← В ПЕЧАТЬ</text>
+                    <text x="242" y="142" fill="#f87171" font-family="monospace" font-size="10" font-weight="bold"
+                        text-anchor="middle">ПЕРЕДЕЛАТЬ →</text>
+                </svg>
+            </div>
+            <div class="card-body">
+                <div class="card-title">
+                    <span>Ночь нормоконтроля</span>
+                    <span class="tag tag-wip">Реакция</span>
+                </div>
+                <p class="card-desc">
+                    Распечатка диплома в 3 ночи! Молниеносно сортируй листы на конвейере: идеальный Times New Roman 14pt
+                    — в
+                    печать, а кривые отступы и Comic Sans — в урну!
+                </p>
+                <div class="controls">
+                    <div><kbd>←</kbd> / <kbd>A</kbd> — отправить в печать &nbsp;|&nbsp; <kbd>→</kbd> / <kbd>D</kbd> — в
+                        брак
+                    </div>
+                    <div><kbd>↓</kbd> / <kbd>S</kbd> — спрятать от нормоконтроля</div>
+                </div>
+                <div class="actions">
+                    <span class="btn btn-soon">⏳ Скоро в каталоге</span>
+                </div>
+            </div>
+        </article>
+
+        <!-- 22. КОТ ШРЁДИНГЕРА: Я УЧИЛ ИЛИ НЕ УЧИЛ? (ЗАГЛУШКА) -->
+        <article class="card card-wip">
+            <div class="preview" style="background: linear-gradient(180deg, #1e1b4b 0%, #0f172a 100%);">
+                <span class="wip-ribbon">В РАЗРАБОТКЕ</span>
+                <svg viewBox="0 0 320 180" xmlns="http://w3.org">
+                    <!-- Коробка с билетом -->
+                    <rect x="115" y="75" width="90" height="65" rx="4" fill="#b45309" stroke="#facc15"
+                        stroke-width="2" />
+                    <polygon points="115,75 100,55 155,55 160,75" fill="#d97706" />
+                    <polygon points="205,75 220,55 165,55 160,75" fill="#d97706" />
+                    <!-- Кот-призрак Шрёдингера -->
+                    <circle cx="160" cy="52" r="16" fill="#a855f7" opacity="0.85" />
+                    <polygon points="146,42 150,26 158,38" fill="#a855f7" />
+                    <polygon points="174,42 170,26 162,38" fill="#a855f7" />
+                    <text x="160" y="57" fill="#ffffff" font-family="monospace" font-size="14" font-weight="bold"
+                        text-anchor="middle">? / !</text>
+                    <!-- Мысли по бокам -->
+                    <text x="58" y="48" fill="#4ade80" font-family="monospace" font-size="10" font-weight="bold"
+                        text-anchor="middle">СДАМ НА 5</text>
+                    <text x="262" y="48" fill="#f87171" font-family="monospace" font-size="10" font-weight="bold"
+                        text-anchor="middle">АРМИЯ</text>
+                </svg>
+            </div>
+            <div class="card-body">
+                <div class="card-title">
+                    <span>Билет Шрёдингера</span>
+                    <span class="tag tag-wip">Рулетка</span>
+                </div>
+                <p class="card-desc">
+                    Пока билет лежит рубашкой вверх, ты одновременно знаешь весь курс и не знаешь ничего! Сбивай
+                    панические
+                    мысли в полёте, чтобы вытянуть единственную знакомую тему.
+                </p>
+                <div class="controls">
+                    <div><kbd>ЛКМ</kbd> / <kbd>Пробел</kbd> — отбить мысль «Я просто выйду»</div>
+                    <div>Удерживай баланс между самоуверенностью и паникой</div>
+                </div>
+                <div class="actions">
+                    <span class="btn btn-soon">⏳ Скоро в каталоге</span>
+                </div>
+            </div>
+        </article>
+
+        <!-- 23. БИТВА ЗА ПОСЛЕДНЮЮ РОЗЕТКУ (ЗАГЛУШКА) -->
+        <article class="card card-wip">
+            <div class="preview" style="background: #0b1120;">
+                <span class="wip-ribbon">В РАЗРАБОТКЕ</span>
+                <svg viewBox="0 0 320 180" xmlns="http://w3.org">
+                    <!-- Стена и единственная розетка -->
+                    <rect x="138" y="24" width="44" height="44" rx="6" fill="#f8fafc" stroke="#facc15"
+                        stroke-width="2.5" />
+                    <circle cx="152" cy="46" r="4" fill="#0f172a" />
+                    <circle cx="168" cy="46" r="4" fill="#0f172a" />
+                    <!-- Индикатор заряда 2% -->
+                    <rect x="130" y="78" width="60" height="14" rx="3" fill="#0f172a" stroke="#ef4444" />
+                    <rect x="132" y="80" width="6" height="10" fill="#ef4444" />
+                    <text x="163" y="88" fill="#fca5a5" font-family="monospace" font-size="9" font-weight="bold"
+                        text-anchor="middle">2% MOODLE</text>
+                    <!-- Два студента с вилками -->
+                    <circle cx="88" cy="128" r="14" fill="#22c55e" />
+                    <line x1="100" y1="120" x2="138" y2="62" stroke="#38bdf8" stroke-width="3" />
+                    <circle cx="232" cy="128" r="14" fill="#ef4444" />
+                    <line x1="220" y1="120" x2="182" y2="62" stroke="#f59e0b" stroke-width="3" />
+                </svg>
+            </div>
+            <div class="card-body">
+                <div class="card-title">
+                    <span>Битва за розетку</span>
+                    <span class="tag tag-wip">Сумо</span>
+                </div>
+                <p class="card-desc">
+                    На 200 человек в лекционке одна живая розетка, а на ноуте 2% заряда до конца теста! Отталкивай
+                    конкурентов
+                    рюкзаком и защищай свой тройник.
+                </p>
+                <div class="controls">
+                    <div><kbd>A</kbd>/<kbd>D</kbd> или <kbd>←</kbd>/<kbd>→</kbd> — толкаться &nbsp;|&nbsp;
+                        <kbd>Space</kbd> —
+                        удар рюкзаком
+                    </div>
+                    <div>Бонус «Пилот на 5 розеток» даёт временное перемирие</div>
+                </div>
+                <div class="actions">
+                    <span class="btn btn-soon">⏳ Скоро в каталоге</span>
+                </div>
+            </div>
+        </article>
+
+        <!-- 24. ГЕНЕРАТОР ОТМАЗОК ДЛЯ ДЕКАНАТА (ЗАГЛУШКА) -->
+        <article class="card card-wip">
+            <div class="preview" style="background: linear-gradient(180deg, #172033 0%, #090d16 100%);">
+                <span class="wip-ribbon">В РАЗРАБОТКЕ</span>
+                <svg viewBox="0 0 320 180" xmlns="http://w3.org">
+                    <!-- Облачко диалога -->
+                    <rect x="36" y="24" width="248" height="68" rx="10" fill="#1e293b" stroke="#38bdf8"
+                        stroke-width="2" />
+                    <text x="160" y="48" fill="#facc15" font-family="monospace" font-size="11" font-weight="bold"
+                        text-anchor="middle">«МЕНЯ ПОХИТИЛ ВОЕНКОМАТ,</text>
+                    <text x="160" y="68" fill="#38bdf8" font-family="monospace" font-size="11" font-weight="bold"
+                        text-anchor="middle">ЧТОБЫ ПОЧИНИТЬ ПРИНТЕР!»</text>
+                    <!-- Шкала веры декана -->
+                    <text x="160" y="116" fill="#94a3b8" font-family="monospace" font-size="10" font-weight="bold"
+                        text-anchor="middle">ДОВЕРИЕ ДЕКАНАТА: 84%</text>
+                    <rect x="60" y="126" width="200" height="14" rx="7" fill="#334155" />
+                    <rect x="60" y="126" width="168" height="14" rx="7" fill="#22c55e" />
+                </svg>
+            </div>
+            <div class="card-body">
+                <div class="card-title">
+                    <span>Генератор отмазок</span>
+                    <span class="tag tag-wip">Симулятор</span>
+                </div>
+                <p class="card-desc">
+                    Тебя не было на парах с сентября! На лету склеивай самые абсурдные причины пропуска, чтобы шкала
+                    терпения
+                    замдекана не упала в ноль.
+                </p>
+                <div class="controls">
+                    <div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> — выбрать фразу на лету</div>
+                    <div>Чем выше дерзость отмазки, тем больше очков харизмы</div>
+                </div>
+                <div class="actions">
+                    <span class="btn btn-soon">⏳ Скоро в каталоге</span>
+                </div>
+            </div>
+        </article>
+
+        <!-- 25. ВОЛЕЙБОЛ ХВОСТАМИ (ЗАГЛУШКА) -->
+        <article class="card card-wip">
+            <div class="preview"
+                style="background: linear-gradient(180deg, #0c4a6e 0%, #0284c7 75%, #ca8a04 75%, #a16207 100%);">
+                <span class="wip-ribbon">В РАЗРАБОТКЕ</span>
+                <svg viewBox="0 0 320 180" xmlns="http://w3.org">
+                    <!-- Сетка -->
+                    <line x1="160" y1="75" x2="160" y2="145" stroke="#ffffff" stroke-width="3" />
+                    <!-- Горящая папка ДОЛГИ -->
+                    <rect x="142" y="34" width="36" height="24" rx="3" fill="#ef4444" stroke="#facc15"
+                        stroke-width="2" />
+                    <text x="160" y="50" fill="#ffffff" font-family="monospace" font-size="9" font-weight="bold"
+                        text-anchor="middle">ХВОСТ</text>
+                    <!-- Игроки-слаймы -->
+                    <path d="M70 135 A24 24 0 0 1 118 135 Z" fill="#22c55e" />
+                    <path d="M202 135 A24 24 0 0 1 250 135 Z" fill="#a855f7" />
+                </svg>
+            </div>
+            <div class="card-body">
+                <div class="card-title">
+                    <span>Волейбол хвостами</span>
+                    <span class="tag tag-wip">2 Игрока</span>
+                </div>
+                <p class="card-desc">
+                    Перекидывай горящую папку «Долги по физре и матану» через сетку! На чьей стороне она взорвётся под
+                    конец
+                    таймера — тот идёт за обходным листом.
+                </p>
+                <div class="controls">
+                    <div>Игрок 1: <kbd>A</kbd><kbd>D</kbd> + <kbd>W</kbd> &nbsp;|&nbsp; Игрок 2 (или Бот):
+                        <kbd>←</kbd><kbd>→</kbd> + <kbd>↑</kbd>
+                    </div>
+                    <div>Удар в прыжке поджигает папку на x2 скорость</div>
+                </div>
+                <div class="actions">
+                    <span class="btn btn-soon">⏳ Скоро в каталоге</span>
+                </div>
+            </div>
+        </article>
+
+        <!-- 26. ЗАЩИТА ОТ ВАХТЁРШИ БАБЫ ЗИНЫ (ЗАГЛУШКА) -->
+        <article class="card card-wip">
+            <div class="preview" style="background: #0f172a;">
+                <span class="wip-ribbon">В РАЗРАБОТКЕ</span>
+                <svg viewBox="0 0 320 180" xmlns="http://w3.org">
+                    <!-- Турникет -->
+                    <rect x="145" y="65" width="30" height="75" fill="#334155" stroke="#94a3b8" stroke-width="2" />
+                    <line x1="115" y1="88" x2="205" y2="88" stroke="#ef4444" stroke-width="4" />
+                    <!-- Вахтёрша со шваброй -->
+                    <circle cx="95" cy="76" r="14" fill="#f472b6" />
+                    <rect x="81" y="92" width="28" height="46" rx="4" fill="#831843" />
+                    <line x1="112" y1="55" x2="112" y2="140" stroke="#facc15" stroke-width="3" />
+                    <rect x="102" y="136" width="20" height="6" fill="#cbd5e1" />
+                    <!-- Студент без пропуска -->
+                    <circle cx="235" cy="84" r="11" fill="#38bdf8" />
+                    <rect x="225" y="97" width="20" height="40" rx="4" fill="#0284c7" />
+                    <text x="235" y="65" fill="#fca5a5" font-family="monospace" font-size="9" font-weight="bold"
+                        text-anchor="middle">БЕЗ ПРОПУСКА!</text>
+                </svg>
+            </div>
+            <div class="card-body">
+                <div class="card-title">
+                    <span>Прорвись мимо вахты</span>
+                    <span class="tag tag-wip">Стелс</span>
+                </div>
+                <p class="card-desc">
+                    Ты забыл студенческий в куртке, а на входе дежурит непобедимая вахтёрша со шваброй! Подкупи её
+                    пирожком из
+                    буфета или проскочи в толпе первокурсников.
+                </p>
+                <div class="controls">
+                    <div><kbd>A</kbd>/<kbd>D</kbd> — красться &nbsp;|&nbsp; <kbd>E</kbd> — отвлечь пирожком</div>
+                    <div><kbd>Q</kbd> — надеть усы и притвориться аспирантом</div>
+                </div>
+                <div class="actions">
+                    <span class="btn btn-soon">⏳ Скоро в каталоге</span>
+                </div>
+            </div>
+        </article>
+        <!-- 27. СИМУЛЯТОР СНА НА ПЕРВОЙ ПАРТЕ (ЗАГЛУШКА) -->
+        <article class="card card-wip">
+            <div class="preview" style="background: linear-gradient(180deg, #090d16 0%, #1e1b4b 100%);">
+                <span class="wip-ribbon">В РАЗРАБОТКЕ</span>
+                <svg viewBox="0 0 320 180" xmlns="http://w3.org">
+                    <!-- Закрывающиеся веки -->
+                    <rect x="40" y="20" width="240" height="32" fill="#020617" />
+                    <rect x="40" y="128" width="240" height="32" fill="#020617" />
+                    <!-- Размытая доска с формулой -->
+                    <rect x="75" y="64" width="170" height="52" rx="4" fill="#064e3b" stroke="#34d399"
+                        stroke-width="1.5" />
+                    <text x="160" y="94" fill="#a7f3d0" font-family="monospace" font-size="13" font-weight="bold"
+                        text-anchor="middle">∫ e^x dx = Zzz...</text>
+                    <!-- Буквы Zzz -->
+                    <text x="235" y="58" fill="#facc15" font-family="monospace" font-size="15"
+                        font-weight="bold">Z</text>
+                    <text x="252" y="45" fill="#facc15" font-family="monospace" font-size="11"
+                        font-weight="bold">z</text>
+                </svg>
+            </div>
+            <div class="card-body">
+                <div class="card-title">
+                    <span>Сон на первой парте</span>
+                    <span class="tag tag-wip">Баланс</span>
+                </div>
+                <p class="card-desc">
+                    Ты сидишь прямо перед лектором после бессонной ночи! Удерживай веки открытыми и вовремя кивай с
+                    умным видом,
+                    чтобы не захрапеть в микрофон.
+                </p>
+                <div class="controls">
+                    <div><kbd>Пробел</kbd> (кликать) — держать глаза открытыми</div>
+                    <div><kbd>K</kbd> — кивнуть преподавателю с умным видом</div>
+                </div>
+                <div class="actions">
+                    <span class="btn btn-soon">⏳ Скоро в каталоге</span>
+                </div>
+            </div>
+        </article>
+    </main>
+
+    <footer>
+        <div>Maked by DenisLikeGPT • Размещено на GitHub Pages (susu-dev.ru)</div>
+        <div id="site-uptime" style="margin-top: 8px; color: #facc15; font-family: monospace; font-size: 14px;">
+            Сайт живёт: вычисляем...
+        </div>
+    </footer>
+
+    <script>
+        // Дата и время запуска сайта (при желании поменяйте часы и минуты)
+        const SITE_BIRTH = new Date('2026-12-17T03:00:00+05:00');
+
+        function declOfNum(n, titles) {
+            return titles[(n % 100 > 4 && n % 100 < 20) ? 2 : [2, 0, 1, 1, 1, 2][(n % 10 < 5) ? n % 10 : 5]];
+        }
+
+        function updateUptime() {
+            const now = new Date();
+            let diff = Math.floor((now - SITE_BIRTH) / 1000);
+            if (diff < 0) diff = 0;
+
+            const days = Math.floor(diff / 86400);
+            const hours = Math.floor((diff % 86400) / 3600);
+            const minutes = Math.floor((diff % 3600) / 60);
+            const seconds = diff % 60;
+
+            const dStr = `${days} ${declOfNum(days, ['день', 'дня', 'дней'])}`;
+            const hStr = `${hours} ${declOfNum(hours, ['час', 'часа', 'часов'])}`;
+            const mStr = `${minutes} ${declOfNum(minutes, ['минуту', 'минуты', 'минут'])}`;
+            const sStr = `${seconds} ${declOfNum(seconds, ['секунду', 'секунды', 'секунд'])}`;
+
+            document.getElementById('site-uptime').textContent =
+                `⏱ Сайт живёт: ${dStr}, ${hStr}, ${mStr}, ${sStr}`;
+        }
+
+        updateUptime();
+        setInterval(updateUptime, 1000);
+    </script>
+
+</body>
+
+</html>

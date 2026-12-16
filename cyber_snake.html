@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maked by DenisLikeGPT — КИБЕР-ЗМЕЙКА 8-БИТ</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: #0d1117;
+            color: #ffffff;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 16px;
+        }
+
+        .top-bar {
+            width: 100%;
+            max-width: 640px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #161b22;
+            border: 2px solid #f1c40f;
+            padding: 10px 14px;
+            margin-bottom: 12px;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .top-bar a {
+            padding: 6px 12px;
+            font-size: 13px;
+            font-weight: bold;
+            text-decoration: none;
+            border: 1px solid #f1c40f;
+            color: #ffffff;
+        }
+
+        .btn-back {
+            background: #1f6feb;
+        }
+
+        .btn-back:hover {
+            background: #388bfd;
+        }
+
+        .btn-dl {
+            background: #238636;
+        }
+
+        .btn-dl:hover {
+            background: #2ea043;
+        }
+
+        .title-tag {
+            color: #2ecc71;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        canvas {
+            border: 3px solid #f1c40f;
+            box-shadow: 0 0 0 4px #238636;
+            background: #000000;
+            max-width: 100%;
+            height: auto;
+            display: block;
+            image-rendering: pixelated;
+        }
+
+        .hint {
+            margin-top: 10px;
+            color: #8b949e;
+            font-size: 12px;
+            text-align: center;
+            max-width: 640px;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="top-bar">
+        <a class="btn-back" href="index.html">← В каталог</a>
+        <span class="title-tag">Maked by DenisLikeGPT</span>
+        <a class="btn-dl" href="cyber_snake.cpp" download="cyber_snake.cpp">Скачать .cpp</a>
+    </div>
+
+    <canvas id="game" width="640" height="480"></canvas>
+    <div class="hint">В игре: [Space] — выстрел (-2 хвоста) | [Shift] — рывок x2 | Меню: [P] 1/2 игрока | [C] скин | [H]
+        голова | [M] звук</div>
+
+    <script>
+        const canvas = document.getElementById("game");
+        const ctx = canvas.getContext("2d");
+
+        const COLS = 30;
+        const ROWS = 18;
+        const CELL = 20;
+        const OFF_X = 20;
+        const OFF_Y = 95;
+
+        let audioCtx = null;
+        function playTone(freq, dur, soundOn, vol) {
+            if (!soundOn) return;
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === "suspended") audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = "square";
+                osc.frequency.value = freq;
+                gain.gain.value = vol || 0.04;
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                setTimeout(function () { osc.stop(); }, dur);
+            } catch (e) { }
+        }
+
+        let board = new Array(4);
+        for (let c = 0; c < 4; c++) {
+            board[c] = new Array(5);
+            for (let r = 0; r < 5; r++) {
+                board[c][r] = { name: "---", score: 0 };
+            }
+        }
+
+        try {
+            const saved = JSON.parse(localStorage.getItem("snake_board_v5"));
+            if (Array.isArray(saved) && saved.length === 4) board = saved;
+        } catch (e) { }
+
+        function saveBoard() {
+            try { localStorage.setItem("snake_board_v5", JSON.stringify(board)); } catch (e) { }
+        }
+
+        function submitScore(diff, name, sc) {
+            if (sc <= 0) return;
+            const clean = (name && name.trim().length > 0) ? name.trim().slice(0, 12) : "ДЕНИС";
+            let pos = -1;
+            for (let r = 0; r < 5; r++) {
+                if (sc > board[diff][r].score) { pos = r; break; }
+            }
+            if (pos !== -1) {
+                for (let r = 4; r > pos; r--) {
+                    board[diff][r] = { name: board[diff][r - 1].name, score: board[diff][r - 1].score };
+                }
+                board[diff][pos] = { name: clean, score: sc };
+                saveBoard();
+            }
+        }
+
+        let s1 = new Array(0), d1 = { x: 1, y: 0 }, nd1 = { x: 1, y: 0 };
+        let s2 = new Array(0), d2 = { x: -1, y: 0 }, nd2 = { x: -1, y: 0 };
+
+        let walls = new Array(0);
+        let laserSafeTimer = 0;
+        let laserMoveTimer = 260;
+
+        let food = { x: 15, y: 9 };
+        let bonus = null;
+        let portal1 = { x: 4, y: 2 };
+        let portal2 = { x: 25, y: 15 };
+        let portalTimer = 360;
+
+        let bot = { x: 15, y: 1, dx: 1, dy: 0, deadTimer: 0 };
+        let shot = null;
+
+        let bossTimer = 0, bossRow = 5, bossCol = 15, nextBossScore = 300;
+
+        let score1 = 0, score2 = 0;
+        let combo1 = 1, comboTimer1 = 0;
+        let slow1 = 0, ghost1 = 0, magnet1 = 0, invert1 = 0;
+        let slow2 = 0, ghost2 = 0;
+
+        let difficulty = 1;
+        let twoPlayers = 0;
+        let skinId = 0;
+        let headId = 0;
+        let lasersOn = 1;
+        let wallsSolid = 1;
+        let soundOn = 1;
+        let gameState = 0;
+        let tick = 0;
+
+        let floatMsg = null;
+        let winReason = "";
+        let particles = new Array(0);
+
+        let achMsg = null;
+        let achLen = false, achCombo = false, achBot = false;
+
+        let playerName = localStorage.getItem("snake_name_v5") || "ДЕНИС";
+        let nameInput = 0;
+        let nameBuf = "";
+        let lbOpen = 0;
+        let lbTab = 1;
+
+        const keysDown = {};
+        const BGM_NOTES = new Array(220, 261, 329, 392, 329, 261, 293, 349);
+        let bgmIdx = 0;
+
+        function isLaserCell(cx, cy) {
+            for (let i = 0; i < walls.length; i++) {
+                const w = walls[i];
+                for (let k = 0; k < w.len; k++) {
+                    const wx = w.x + (w.horiz ? k : 0);
+                    const wy = w.y + (w.horiz ? 0 : k);
+                    if (wx === cx && wy === cy) return true;
+                }
+            }
+            return false;
+        }
+
+        function relocateLasers() {
+            const nextWalls = new Array(0);
+            for (let i = 0; i < 3; i++) {
+                for (let tries = 0; tries < 50; tries++) {
+                    const horiz = Math.random() < 0.5 ? 1 : 0;
+                    const len = 4 + Math.floor(Math.random() * 2);
+                    const x = 2 + Math.floor(Math.random() * (COLS - (horiz ? len + 3 : 4)));
+                    const y = 2 + Math.floor(Math.random() * (ROWS - (horiz ? 4 : len + 3)));
+
+                    let safe = true;
+                    for (let k = 0; k < len; k++) {
+                        const wx = x + (horiz ? k : 0);
+                        const wy = y + (horiz ? 0 : k);
+                        if (wy === 6 && wx >= 2 && wx <= 12) safe = false;
+                        if (twoPlayers && wy === 12 && wx >= 17 && wx <= 27) safe = false;
+
+                        for (let s = 0; s < s1.length; s++) {
+                            if (Math.abs(s1[s].x - wx) <= 2 && Math.abs(s1[s].y - wy) <= 2) safe = false;
+                        }
+                        if (twoPlayers) {
+                            for (let s = 0; s < s2.length; s++) {
+                                if (Math.abs(s2[s].x - wx) <= 2 && Math.abs(s2[s].y - wy) <= 2) safe = false;
+                            }
+                        }
+                    }
+                    if (safe) {
+                        nextWalls.push({ x: x, y: y, len: len, horiz: horiz });
+                        break;
+                    }
+                }
+            }
+            walls = nextWalls;
+        }
+
+        function spawnSparks(gx, gy, col) {
+            for (let i = 0; i < 12; i++) {
+                particles.push({
+                    x: gx,
+                    y: gy,
+                    vx: (Math.random() - 0.5) * 7,
+                    vy: (Math.random() - 0.5) * 7,
+                    life: 16 + Math.floor(Math.random() * 8),
+                    col: col
+                });
+            }
+        }
+
+        function getSkinColor(skin, idx, t, ghost, slow) {
+            if (ghost > 0 && (t % 2 === 0)) return "#ff55ff";
+            if (idx === 0) return "#ffffff";
+            if (slow > 0) return "#55ffff";
+            if (skin === 0) return "#55ff55";
+            if (skin === 1) return "#5555ff";
+            if (skin === 2) return "#ffff55";
+            const rainbow = new Array("#ff5555", "#ffff55", "#55ff55", "#55ffff", "#ff55ff");
+            return rainbow[(idx + Math.floor(t / 3)) % 5];
+        }
+
+        function startGame() {
+            s1 = new Array(0);
+            for (let i = 0; i < 5; i++) s1.push({ x: 8 - i, y: 6 });
+            d1 = { x: 1, y: 0 }; nd1 = { x: 1, y: 0 };
+
+            s2 = new Array(0);
+            for (let i = 0; i < 5; i++) s2.push({ x: 21 + i, y: 12 });
+            d2 = { x: -1, y: 0 }; nd2 = { x: -1, y: 0 };
+
+            relocateLasers();
+            laserSafeTimer = 165;
+            laserMoveTimer = 260;
+
+            score1 = 0; score2 = 0;
+            combo1 = 1; comboTimer1 = 0;
+            slow1 = 0; ghost1 = 0; magnet1 = 0; invert1 = 0;
+            slow2 = 0; ghost2 = 0;
+            bonus = null; floatMsg = null; particles = new Array(0); shot = null;
+            bossTimer = 0; nextBossScore = 300;
+            achMsg = null; achLen = false; achCombo = false; achBot = false;
+            portalTimer = 360;
+            bot = { x: 15, y: 1, dx: 1, dy: 0, deadTimer: 0 };
+            food = { x: 15, y: 9 };
+            gameState = 1;
+            playTone(950, 45, soundOn);
+        }
+
+        window.addEventListener("keydown", function (e) {
+            if (e.code === "ArrowUp" || e.code === "ArrowDown" || e.code === "ArrowLeft" || e.code === "ArrowRight" || e.code === "Space") {
+                e.preventDefault();
+            }
+            keysDown[e.code] = true;
+
+            if (nameInput) {
+                if (e.key === "Escape") {
+                    nameInput = 0;
+                } else if (e.key === "Enter") {
+                    if (nameBuf.trim().length > 0) {
+                        playerName = nameBuf.trim().slice(0, 12);
+                        localStorage.setItem("snake_name_v5", playerName);
+                    }
+                    nameInput = 0;
+                    playTone(1000, 40, soundOn);
+                } else if (e.key === "Backspace") {
+                    nameBuf = nameBuf.slice(0, -1);
+                } else if (e.key.length === 1 && nameBuf.length < 12) {
+                    nameBuf += e.key;
+                }
+                return;
+            }
+
+            if (e.code === "KeyM") {
+                soundOn = soundOn ? 0 : 1;
+                playTone(800, 25, soundOn);
+                return;
+            }
+
+            if (e.code === "KeyL" && gameState !== 1) {
+                lbOpen = lbOpen ? 0 : 1;
+                lbTab = difficulty;
+                playTone(850, 25, soundOn);
+                return;
+            }
+
+            if (e.key === "Escape") {
+                if (lbOpen) lbOpen = 0;
+                else if (gameState === 1) gameState = 0;
+                return;
+            }
+
+            if (lbOpen) {
+                if (e.code === "ArrowLeft" || e.code === "KeyA") lbTab = (lbTab + 3) % 4;
+                if (e.code === "ArrowRight" || e.code === "KeyD") lbTab = (lbTab + 1) % 4;
+                return;
+            }
+
+            if (gameState === 0) {
+                if (e.code === "ArrowUp" || e.code === "KeyW") { difficulty = (difficulty + 3) % 4; playTone(650, 20, soundOn); }
+                else if (e.code === "ArrowDown" || e.code === "KeyS") { difficulty = (difficulty + 1) % 4; playTone(650, 20, soundOn); }
+                else if (e.code === "KeyP") { twoPlayers = twoPlayers ? 0 : 1; playTone(750, 25, soundOn); }
+                else if (e.code === "KeyT") { wallsSolid = wallsSolid ? 0 : 1; playTone(750, 25, soundOn); }
+                else if (e.code === "KeyC") { skinId = (skinId + 1) % 4; playTone(750, 25, soundOn); }
+                else if (e.code === "KeyH") { headId = (headId + 1) % 3; playTone(750, 25, soundOn); }
+                else if (e.code === "KeyB") { lasersOn = lasersOn ? 0 : 1; playTone(750, 25, soundOn); }
+                else if (e.code === "KeyN") { nameInput = 1; nameBuf = ""; playTone(900, 25, soundOn); }
+                else if (e.key === "Enter") startGame();
+            } else if (gameState === 1) {
+                const head1 = s1.at(0);
+                if (e.code === "Space" && !shot && s1.length > 4) {
+                    s1.length -= 2;
+                    shot = { x: head1.x + d1.x, y: head1.y + d1.y, dx: d1.x, dy: d1.y };
+                    floatMsg = { text: "ВЫСТРЕЛ (-2)!", x: OFF_X + head1.x * CELL, y: OFF_Y + head1.y * CELL - 14, timer: 18 };
+                    playTone(1400, 25, soundOn);
+                    return;
+                }
+                let up1 = (e.code === "KeyW") || (!twoPlayers && e.code === "ArrowUp");
+                let dn1 = (e.code === "KeyS") || (!twoPlayers && e.code === "ArrowDown");
+                let lt1 = (e.code === "KeyA") || (!twoPlayers && e.code === "ArrowLeft");
+                let rt1 = (e.code === "KeyD") || (!twoPlayers && e.code === "ArrowRight");
+                if (invert1 > 0) {
+                    const tu = up1; up1 = dn1; dn1 = tu;
+                    const tl = lt1; lt1 = rt1; rt1 = tl;
+                }
+                if (up1 && d1.y !== 1) nd1 = { x: 0, y: -1 };
+                else if (dn1 && d1.y !== -1) nd1 = { x: 0, y: 1 };
+                else if (lt1 && d1.x !== 1) nd1 = { x: -1, y: 0 };
+                else if (rt1 && d1.x !== -1) nd1 = { x: 1, y: 0 };
+                if (twoPlayers) {
+                    if (e.code === "ArrowUp" && d2.y !== 1) nd2 = { x: 0, y: -1 };
+                    else if (e.code === "ArrowDown" && d2.y !== -1) nd2 = { x: 0, y: 1 };
+                    else if (e.code === "ArrowLeft" && d2.x !== 1) nd2 = { x: -1, y: 0 };
+                    else if (e.code === "ArrowRight" && d2.x !== -1) nd2 = { x: 1, y: 0 };
+                }
+            } else if (gameState === 2) {
+                if (e.key === "Enter") gameState = 0;
+            }
+        });
+        window.addEventListener("keyup", function (e) {
+            keysDown[e.code] = false;
+        });
+        function update() {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].x += particles[i].vx;
+                particles[i].y += particles[i].vy;
+                particles[i].life--;
+                if (particles[i].life <= 0) particles.splice(i, 1);
+            }
+            if (gameState !== 1) return;
+            const head1 = s1.at(0);
+            const bgmRate = (combo1 > 1 || bossTimer > 0) ? 7 : 11;
+            if (soundOn && tick % bgmRate === 0) {
+                playTone(BGM_NOTES[bgmIdx % BGM_NOTES.length], 35, 1, 0.012);
+                bgmIdx++;
+            }
+            if (shot) {
+                shot.x += shot.dx;
+                shot.y += shot.dy;
+                if (shot.x < 0 || shot.x >= COLS || shot.y < 0 || shot.y >= ROWS) {
+                    shot = null;
+                } else if (bot.deadTimer === 0 && Math.abs(shot.x - bot.x) <= 1 && Math.abs(shot.y - bot.y) <= 1) {
+                    bot.deadTimer = 300;
+                    shot = null;
+                    score1 += 75;
+                    spawnSparks(OFF_X + bot.x * CELL + 10, OFF_Y + bot.y * CELL + 10, "#ff5555");
+                    floatMsg = { text: "БОТ УНИЧТОЖЕН +75!", x: OFF_X + bot.x * CELL, y: OFF_Y + bot.y * CELL - 14, timer: 25 };
+                    playTone(500, 50, soundOn);
+                    if (!achBot) {
+                        achBot = true;
+                        achMsg = { text: "ДОСТИЖЕНИЕ: ОХОТНИК НА АНТИВИРУС!", timer: 90 };
+                    }
+                }
+            }
+            if (comboTimer1 > 0) {
+                comboTimer1--;
+                if (comboTimer1 === 0) combo1 = 1;
+            }
+            if (slow1 > 0) slow1--;
+            if (ghost1 > 0) ghost1--;
+            if (magnet1 > 0) magnet1--;
+            if (invert1 > 0) invert1--;
+            if (slow2 > 0) slow2--;
+            if (ghost2 > 0) ghost2--;
+            if (floatMsg) {
+                floatMsg.timer--;
+                if (floatMsg.timer <= 0) floatMsg = null;
+            }
+            if (achMsg) {
+                achMsg.timer--;
+                if (achMsg.timer <= 0) achMsg = null;
+            }
+            let laserActive = 0;
+            if (lasersOn) {
+                if (laserSafeTimer > 0) {
+                    laserSafeTimer--;
+                    laserActive = 0;
+                } else {
+                    laserActive = 1;
+                    laserMoveTimer--;
+                    if (laserMoveTimer <= 0) {
+                        relocateLasers();
+                        laserMoveTimer = 260;
+                        playTone(950, 20, soundOn);
+                    }
+                }
+            }
+            if (!twoPlayers && score1 >= nextBossScore && bossTimer === 0) {
+                bossTimer = 110;
+                bossRow = 3 + Math.floor(Math.random() * (ROWS - 6));
+                bossCol = 4 + Math.floor(Math.random() * (COLS - 8));
+                nextBossScore += 300;
+                playTone(300, 60, soundOn);
+            }
+            if (bossTimer > 0) {
+                bossTimer--;
+                if (bossTimer === 25) playTone(220, 80, soundOn);
+                if (bossTimer > 0 && bossTimer <= 25 && ghost1 === 0) {
+                    if (head1.y === bossRow || head1.x === bossCol) {
+                        gameState = 2;
+                        winReason = "ПОРАЖЁН БРАНДМАУЭРОМ!";
+                        submitScore(difficulty, playerName, score1);
+                        playTone(180, 180, soundOn);
+                        return;
+                    }
+                }
+            }
+            portalTimer--;
+            if (portalTimer <= 0) {
+                portal1 = { x: 2 + Math.floor(Math.random() * 11), y: 2 + Math.floor(Math.random() * 14) };
+                portal2 = { x: 17 + Math.floor(Math.random() * 11), y: 2 + Math.floor(Math.random() * 14) };
+                portalTimer = 360;
+                playTone(1100, 20, soundOn);
+            }
+            if (bot.deadTimer > 0) {
+                bot.deadTimer--;
+            } else if (tick % 6 === 0) {
+                bot.x += bot.dx;
+                bot.y += bot.dy;
+                if (bot.x <= 1 || bot.x >= COLS - 2) bot.dx = -bot.dx;
+                if (Math.random() < 0.14) {
+                    const r = Math.floor(Math.random() * 4);
+                    bot.dx = r === 0 ? 1 : (r === 1 ? -1 : 0);
+                    bot.dy = r === 2 ? 1 : (r === 3 ? -1 : 0);
+                }
+                bot.x = Math.max(1, Math.min(COLS - 2, bot.x));
+                bot.y = Math.max(1, Math.min(ROWS - 2, bot.y));
+                if (ghost1 === 0) {
+                    if (head1.x === bot.x && head1.y === bot.y) {
+                        gameState = 2;
+                        winReason = twoPlayers ? "ИГРОК 2 ПОБЕДИЛ (БОТ)!" : "ПОЙМАН АНТИВИРУСОМ!";
+                        if (!twoPlayers) submitScore(difficulty, playerName, score1);
+                        playTone(180, 180, soundOn);
+                        return;
+                    }
+                    for (let k = 1; k < s1.length; k++) {
+                        if (s1[k].x === bot.x && s1[k].y === bot.y) {
+                            s1.length = k;
+                            floatMsg = { text: "ОТКУСИЛ ХВОСТ!", x: OFF_X + bot.x * CELL, y: OFF_Y + bot.y * CELL - 14, timer: 25 };
+                            playTone(350, 40, soundOn);
+                            break;
+                        }
+                    }
+                }
+            }
+            const dashActive = keysDown["ShiftLeft"] || keysDown["ShiftRight"];
+            const baseStep = difficulty === 0 ? 5 : (difficulty === 1 ? 4 : (difficulty === 2 ? 3 : 2));
+            let step1 = baseStep + (slow1 > 0 ? 2 : 0);
+            if (dashActive && step1 > 1) step1 = 1;
+            const step2 = baseStep + (slow2 > 0 ? 2 : 0);
+            if (magnet1 > 0 && tick % 4 === 0) {
+                if (Math.abs(food.x - head1.x) <= 5 && Math.abs(food.y - head1.y) <= 5) {
+                    if (food.x < head1.x) food.x++;
+                    else if (food.x > head1.x) food.x--;
+                    if (food.y < head1.y) food.y++;
+                    else if (food.y > head1.y) food.y--;
+                }
+            }
+            if (tick % step1 === 0) {
+                d1 = { x: nd1.x, y: nd1.y };
+                let nx = head1.x + d1.x;
+                let ny = head1.y + d1.y;
+                if (wallsSolid && ghost1 === 0) {
+                    if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) {
+                        gameState = 2;
+                        winReason = twoPlayers ? "ПОБЕДИЛ ИГРОК 2!" : "ВРЕЗАЛСЯ В СТЕНУ!";
+                        if (!twoPlayers) submitScore(difficulty, playerName, score1);
+                        playTone(200, 180, soundOn);
+                        return;
+                    }
+                }
+                if (nx < 0) nx = COLS - 1;
+                if (nx >= COLS) nx = 0;
+                if (ny < 0) ny = ROWS - 1;
+                if (ny >= ROWS) ny = 0;
+                if (nx === portal1.x && ny === portal1.y) { nx = portal2.x + d1.x; ny = portal2.y + d1.y; playTone(1300, 25, soundOn); }
+                else if (nx === portal2.x && ny === portal2.y) { nx = portal1.x + d1.x; ny = portal1.y + d1.y; playTone(1300, 25, soundOn); }
+                if (nx < 0) nx = COLS - 1;
+                if (nx >= COLS) nx = 0;
+                if (ny < 0) ny = ROWS - 1;
+                if (ny >= ROWS) ny = 0;
+                if (laserActive && ghost1 === 0 && isLaserCell(nx, ny)) {
+                    gameState = 2;
+                    winReason = twoPlayers ? "ПОБЕДИЛ ИГРОК 2 (ЛАЗЕР)!" : "СГОРЕЛ В ЛАЗЕРЕ!";
+                    if (!twoPlayers) submitScore(difficulty, playerName, score1);
+                    playTone(200, 180, soundOn);
+                    return;
+                }
+                if (ghost1 === 0) {
+                    for (let i = 0; i < s1.length; i++) {
+                        if (s1[i].x === nx && s1[i].y === ny) {
+                            gameState = 2;
+                            winReason = twoPlayers ? "ПОБЕДИЛ ИГРОК 2!" : "УКУСИЛ СЕБЯ!";
+                            if (!twoPlayers) submitScore(difficulty, playerName, score1);
+                            playTone(200, 180, soundOn);
+                            return;
+                        }
+                    }
+                    if (twoPlayers) {
+                        for (let i = 0; i < s2.length; i++) {
+                            if (s2[i].x === nx && s2[i].y === ny) {
+                                gameState = 2;
+                                winReason = "ПОБЕДИЛ ИГРОК 2!";
+                                playTone(200, 180, soundOn);
+                                return;
+                            }
+                        }
+                    }
+                }
+                let ate = false;
+                const dashMult = dashActive ? 2 : 1;
+                const gx = OFF_X + nx * CELL + 10;
+                const gy = OFF_Y + ny * CELL + 10;
+                if (nx === food.x && ny === food.y) {
+                    ate = true;
+                    if (comboTimer1 > 0 && combo1 < 3) combo1++;
+                    else combo1 = 1;
+                    comboTimer1 = 130;
+                    const gain = (difficulty + 1) * 10 * combo1 * dashMult;
+                    score1 += gain;
+                    floatMsg = { text: "+" + gain + " (x" + (combo1 * dashMult) + ")", x: gx, y: gy - 18, timer: 24 };
+                    spawnSparks(gx, gy, "#ffff55");
+                    playTone(850 + combo1 * 120, 25, soundOn);
+                    food = { x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS) };
+                    if (!bonus && Math.random() < 0.45) {
+                        bonus = {
+                            x: Math.floor(Math.random() * COLS),
+                            y: Math.floor(Math.random() * ROWS),
+                            type: 1 + Math.floor(Math.random() * 6),
+                            timer: 220
+                        };
+                    }
+                    if (combo1 === 3 && !achCombo) {
+                        achCombo = true;
+                        achMsg = { text: "ДОСТИЖЕНИЕ: МАСТЕР КОМБО x3!", timer: 90 };
+                    }
+                } else if (bonus && nx === bonus.x && ny === bonus.y) {
+                    if (bonus.type === 1) {
+                        const gain = (difficulty + 1) * 50 * combo1 * dashMult;
+                        score1 += gain;
+                        floatMsg = { text: "ЗОЛОТО +" + gain + "!", x: gx, y: gy - 18, timer: 26 };
+                        spawnSparks(gx, gy, "#ffff55");
+                        playTone(1250, 45, soundOn);
+                    } else if (bonus.type === 2) {
+                        slow1 = 150; score1 += 15 * dashMult;
+                        floatMsg = { text: "ЗАМЕДЛЕНИЕ!", x: gx, y: gy - 18, timer: 26 };
+                        spawnSparks(gx, gy, "#55ffff");
+                        playTone(600, 45, soundOn);
+                    } else if (bonus.type === 3) {
+                        if (s1.length > 6) s1.length -= 4;
+                        else if (s1.length > 3) s1.length = 3;
+                        score1 += 20 * dashMult;
+                        floatMsg = { text: "НОЖНИЦЫ -4!", x: gx, y: gy - 18, timer: 26 };
+                        spawnSparks(gx, gy, "#55ff55");
+                        playTone(1000, 35, soundOn);
+                    } else if (bonus.type === 4) {
+                        ghost1 = 160; score1 += 25 * dashMult;
+                        floatMsg = { text: "ПРИЗРАК 5с!", x: gx, y: gy - 18, timer: 26 };
+                        spawnSparks(gx, gy, "#ff55ff");
+                        playTone(1150, 45, soundOn);
+                    } else if (bonus.type === 5) {
+                        magnet1 = 180; score1 += 25 * dashMult;
+                        floatMsg = { text: "МАГНИТ 6с!", x: gx, y: gy - 18, timer: 26 };
+                        spawnSparks(gx, gy, "#5555ff");
+                        playTone(1100, 40, soundOn);
+                    } else {
+                        invert1 = 150; score1 += 100 * dashMult;
+                        floatMsg = { text: "ВИРУС +100!", x: gx, y: gy - 18, timer: 26 };
+                        spawnSparks(gx, gy, "#aa00aa");
+                        playTone(400, 50, soundOn);
+                    }
+                    bonus = null;
+                }
+                s1.unshift({ x: nx, y: ny });
+                if (!ate) {
+                    s1.pop();
+                } else if (s1.length >= 20 && !achLen) {
+                    achLen = true;
+                    achMsg = { text: "ДОСТИЖЕНИЕ: МЕГА-ЗМЕЯ (ДЛИНА 20)!", timer: 90 };
+                }
+            }
+            if (twoPlayers && gameState === 1 && tick % step2 === 0) {
+                const head2 = s2.at(0);
+                d2 = { x: nd2.x, y: nd2.y };
+                let nx = head2.x + d2.x;
+                let ny = head2.y + d2.y;
+                if (wallsSolid && ghost2 === 0) {
+                    if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) {
+                        gameState = 2;
+                        winReason = "ПОБЕДИЛ " + playerName + "!";
+                        playTone(200, 180, soundOn);
+                        return;
+                    }
+                }
+                if (nx < 0) nx = COLS - 1;
+                if (nx >= COLS) nx = 0;
+                if (ny < 0) ny = ROWS - 1;
+                if (ny >= ROWS) ny = 0;
+                if (nx === portal1.x && ny === portal1.y) { nx = portal2.x + d2.x; ny = portal2.y + d2.y; }
+                else if (nx === portal2.x && ny === portal2.y) { nx = portal1.x + d2.x; ny = portal1.y + d2.y; }
+                if (nx < 0) nx = COLS - 1;
+                if (nx >= COLS) nx = 0;
+                if (ny < 0) ny = ROWS - 1;
+                if (ny >= ROWS) ny = 0;
+                if (laserActive && ghost2 === 0 && isLaserCell(nx, ny)) {
+                    gameState = 2;
+                    winReason = "ПОБЕДИЛ " + playerName + " (ЛАЗЕР)!";
+                    playTone(200, 180, soundOn);
+                    return;
+                }
+                if (ghost2 === 0) {
+                    for (let i = 0; i < s2.length; i++) {
+                        if (s2[i].x === nx && s2[i].y === ny) {
+                            gameState = 2;
+                            winReason = "ПОБЕДИЛ " + playerName + "!";
+                            playTone(200, 180, soundOn);
+                            return;
+                        }
+                    }
+                    for (let i = 0; i < s1.length; i++) {
+                        if (s1[i].x === nx && s1[i].y === ny) {
+                            gameState = 2;
+                            winReason = "ПОБЕДИЛ " + playerName + "!";
+                            playTone(200, 180, soundOn);
+                            return;
+                        }
+                    }
+                }
+                let ate = false;
+                if (nx === food.x && ny === food.y) {
+                    ate = true;
+                    score2 += (difficulty + 1) * 10;
+                    spawnSparks(OFF_X + nx * CELL + 10, OFF_Y + ny * CELL + 10, "#55ffff");
+                    playTone(900, 25, soundOn);
+                    food = { x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS) };
+                } else if (bonus && nx === bonus.x && ny === bonus.y) {
+                    if (bonus.type === 1) score2 += (difficulty + 1) * 50;
+                    else if (bonus.type === 2) { slow2 = 150; score2 += 15; }
+                    else if (bonus.type === 3) { if (s2.length > 6) s2.length -= 4; score2 += 20; }
+                    else if (bonus.type === 4) { ghost2 = 160; score2 += 25; }
+                    else score2 += 50;
+                    bonus = null;
+                    playTone(1150, 35, soundOn);
+                }
+                s2.unshift({ x: nx, y: ny });
+                if (!ate) s2.pop();
+            }
+            if (bonus) {
+                bonus.timer--;
+                if (bonus.timer <= 0) bonus = null;
+            }
+        }
+        function drawText(str, x, y, col, size, align) {
+            ctx.fillStyle = col;
+            ctx.font = "bold " + size + "px 'Courier New', monospace";
+            ctx.textAlign = align || "left";
+            ctx.textBaseline = "top";
+            ctx.fillText(str, x, y);
+            ctx.textAlign = "left";
+        }
+        function drawHead(px, py, dx, dy, hType, nearF, t) {
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(px + 2, py + 2, 16, 16);
+            if (hType === 1) {
+                ctx.strokeStyle = "#ffff55";
+                ctx.beginPath();
+                if (dx !== 0) {
+                    ctx.moveTo(px + 4, py + 2); ctx.lineTo(px + 1, py - 2);
+                    ctx.moveTo(px + 4, py + 18); ctx.lineTo(px + 1, py + 22);
+                } else {
+                    ctx.moveTo(px + 2, py + 4); ctx.lineTo(px - 2, py + 1);
+                    ctx.moveTo(px + 18, py + 4); ctx.lineTo(px + 22, py + 1);
+                }
+                ctx.stroke();
+            } else if (hType === 2) {
+                ctx.fillStyle = "#55ffff";
+                ctx.fillRect(px + 2, py - 2, 4, 5);
+                ctx.fillRect(px + 14, py - 2, 4, 5);
+            }
+            ctx.fillStyle = "#aa0000";
+            if (dx === 1) { ctx.fillRect(px + 13, py + 5, 3, 3); ctx.fillRect(px + 13, py + 12, 3, 3); }
+            else if (dx === -1) { ctx.fillRect(px + 4, py + 5, 3, 3); ctx.fillRect(px + 4, py + 12, 3, 3); }
+            else if (dy === -1) { ctx.fillRect(px + 5, py + 4, 3, 3); ctx.fillRect(px + 12, py + 4, 3, 3); }
+            else { ctx.fillRect(px + 5, py + 13, 3, 3); ctx.fillRect(px + 12, py + 13, 3, 3); }
+            if (nearF || (t % 20 < 6)) {
+                ctx.strokeStyle = "#ff5555";
+                const cx = px + 10, cy = py + 10;
+                const tx = cx + dx * 14, ty = cy + dy * 14;
+                ctx.beginPath();
+                ctx.moveTo(cx + dx * 8, cy + dy * 8);
+                ctx.lineTo(tx, ty);
+                if (dx !== 0) {
+                    ctx.lineTo(tx + dx * 3, ty - 3);
+                    ctx.moveTo(tx, ty);
+                    ctx.lineTo(tx + dx * 3, ty + 3);
+                } else {
+                    ctx.lineTo(tx - 3, ty + dy * 3);
+                    ctx.moveTo(tx, ty);
+                    ctx.lineTo(tx + 3, ty + dy * 3);
+                }
+                ctx.stroke();
+            }
+        }
+        function render() {
+            ctx.fillStyle = "#000000";
+            ctx.fillRect(0, 0, 640, 480);
+            ctx.strokeStyle = "#00aa00";
+            ctx.strokeRect(8.5, 8.5, 623, 463);
+            ctx.strokeStyle = "#ffff55";
+            ctx.strokeRect(12.5, 12.5, 615, 455);
+            ctx.fillStyle = "#00aa00";
+            ctx.fillRect(145, 18, 350, 28);
+            ctx.strokeStyle = "#ffff55";
+            ctx.strokeRect(145.5, 18.5, 349, 27);
+            drawText("КИБЕР-ЗМЕЙКА 8-БИТ", 320, 23, "#000000", 18, "center");
+            if (twoPlayers) {
+                drawText(playerName + ":" + score1 + "  |  ИГРОК 2:" + score2 + "  |  [M]ЗВУК:" + (soundOn ? "ВКЛ" : "ВЫКЛ"), 24, 56, "#55ffff", 12);
+            } else {
+                const topSc = board[difficulty].at(0).score;
+                drawText(playerName + ":" + score1 + "  ТОП:" + topSc + "  КОМБО:x" + combo1 + "  [SPACE]ВЫСТРЕЛ  [SHIFT]РЫВОК", 24, 56, "#55ffff", 11);
+            }
+            let buffStr = "";
+            if (lasersOn && laserSafeTimer > 0 && gameState === 1) buffStr += "ЛАЗЕРЫ ЧЕРЕЗ:" + Math.ceil(laserSafeTimer / 33) + "с ";
+            if (ghost1 > 0) buffStr += "ПРИЗРАК:" + Math.ceil(ghost1 / 30) + "с ";
+            if (magnet1 > 0) buffStr += "МАГНИТ:" + Math.ceil(magnet1 / 30) + "с ";
+            if (slow1 > 0) buffStr += "ЛЁД:" + Math.ceil(slow1 / 30) + "с ";
+            if (invert1 > 0) buffStr += "ИНВЕРСИЯ:" + Math.ceil(invert1 / 30) + "с";
+            if (buffStr.length > 0) drawText(buffStr, 24, 73, "#ff55ff", 11);
+            ctx.strokeStyle = wallsSolid ? "#aa0000" : "#55ff55";
+            ctx.strokeRect(OFF_X - 1.5, OFF_Y - 1.5, COLS * CELL + 3, ROWS * CELL + 3);
+            ctx.strokeStyle = "#1d1d1d";
+            ctx.beginPath();
+            for (let x = 1; x < COLS; x++) {
+                ctx.moveTo(OFF_X + x * CELL, OFF_Y);
+                ctx.lineTo(OFF_X + x * CELL, OFF_Y + ROWS * CELL);
+            }
+            for (let y = 1; y < ROWS; y++) {
+                ctx.moveTo(OFF_X, OFF_Y + y * CELL);
+                ctx.lineTo(OFF_X + COLS * CELL, OFF_Y + y * CELL);
+            }
+            ctx.stroke();
+            if (lasersOn && gameState >= 1) {
+                const warnBlink = (laserSafeTimer > 0 && laserSafeTimer <= 45 && (tick % 4 < 2)) || (laserSafeTimer === 0 && laserMoveTimer <= 45 && (tick % 4 < 2));
+                ctx.fillStyle = (laserSafeTimer === 0) ? (warnBlink ? "#ffff55" : "#ff5555") : (warnBlink ? "#ffff55" : "#444444");
+                for (let i = 0; i < walls.length; i++) {
+                    const w = walls[i];
+                    if (w.horiz) {
+                        ctx.fillRect(OFF_X + w.x * CELL, OFF_Y + w.y * CELL + 6, w.len * CELL, 8);
+                    } else {
+                        ctx.fillRect(OFF_X + w.x * CELL + 6, OFF_Y + w.y * CELL, 8, w.len * CELL);
+                    }
+                }
+            }
+            if (bossTimer > 0) {
+                const ry = OFF_Y + bossRow * CELL + 10;
+                const cx = OFF_X + bossCol * CELL + 10;
+                if (bossTimer > 25) {
+                    ctx.strokeStyle = "#ffff55";
+                    ctx.setLineDash(new Array(5, 5));
+                    ctx.beginPath();
+                    ctx.moveTo(OFF_X, ry); ctx.lineTo(OFF_X + COLS * CELL, ry);
+                    ctx.moveTo(cx, OFF_Y); ctx.lineTo(cx, OFF_Y + ROWS * CELL);
+                    ctx.stroke();
+                    ctx.setLineDash(new Array(0));
+                    drawText("БОСС: БРАНДМАУЭР!", OFF_X + 10, ry - 14, "#ffff55", 11);
+                } else {
+                    ctx.fillStyle = "#ff5555";
+                    ctx.fillRect(OFF_X, ry - 7, COLS * CELL, 14);
+                    ctx.fillRect(cx - 7, OFF_Y, 14, ROWS * CELL);
+                }
+            }
+            if (portalTimer > 45 || (tick % 4 < 2)) {
+                ctx.strokeStyle = "#5555ff";
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(OFF_X + portal1.x * CELL + 10, OFF_Y + portal1.y * CELL + 10, 8 - (tick % 3), 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(OFF_X + portal2.x * CELL + 10, OFF_Y + portal2.y * CELL + 10, 8 - (tick % 3), 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.lineWidth = 1;
+            }
+            if (gameState >= 1) {
+                ctx.fillStyle = "#aa0000";
+                ctx.beginPath();
+                ctx.arc(OFF_X + food.x * CELL + 10, OFF_Y + food.y * CELL + 10, 7, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = "#ffff55";
+                ctx.fillRect(OFF_X + food.x * CELL + 8, OFF_Y + food.y * CELL + 1, 4, 3);
+                if (bonus) {
+                    const bCols = new Array("", "#ffff55", "#55ffff", "#55ff55", "#ff55ff", "#5555ff", "#aa00aa");
+                    const bTags = new Array("", "$", "S", "X", "G", "M", "?");
+                    ctx.fillStyle = bCols[bonus.type];
+                    ctx.fillRect(OFF_X + bonus.x * CELL + 2, OFF_Y + bonus.y * CELL + 2, 16, 16);
+                    drawText(bTags[bonus.type], OFF_X + bonus.x * CELL + 10, OFF_Y + bonus.y * CELL + 4, bonus.type === 6 ? "#ffffff" : "#000000", 12, "center");
+                }
+                if (shot) {
+                    ctx.fillStyle = "#55ffff";
+                    ctx.beginPath();
+                    ctx.arc(OFF_X + shot.x * CELL + 10, OFF_Y + shot.y * CELL + 10, 5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                if (bot.deadTimer === 0) {
+                    ctx.fillStyle = "#ff5555";
+                    ctx.beginPath();
+                    ctx.moveTo(OFF_X + bot.x * CELL + 10, OFF_Y + bot.y * CELL + 2);
+                    ctx.lineTo(OFF_X + bot.x * CELL + 18, OFF_Y + bot.y * CELL + 10);
+                    ctx.lineTo(OFF_X + bot.x * CELL + 10, OFF_Y + bot.y * CELL + 18);
+                    ctx.lineTo(OFF_X + bot.x * CELL + 2, OFF_Y + bot.y * CELL + 10);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                for (let i = s1.length - 1; i >= 1; i--) {
+                    ctx.fillStyle = getSkinColor(skinId, i, tick, ghost1, slow1);
+                    ctx.fillRect(OFF_X + s1[i].x * CELL + 2, OFF_Y + s1[i].y * CELL + 2, 16, 16);
+                }
+                const head1 = s1.at(0);
+                const nearF = Math.abs(head1.x - food.x) <= 3 && Math.abs(head1.y - food.y) <= 3;
+                drawHead(OFF_X + head1.x * CELL, OFF_Y + head1.y * CELL, d1.x, d1.y, headId, nearF, tick);
+                if (twoPlayers) {
+                    for (let i = s2.length - 1; i >= 0; i--) {
+                        ctx.fillStyle = i === 0 ? "#ffff55" : (ghost2 > 0 ? "#ff55ff" : "#55ffff");
+                        ctx.fillRect(OFF_X + s2[i].x * CELL + 2, OFF_Y + s2[i].y * CELL + 2, 16, 16);
+                    }
+                }
+            }
+            for (let i = 0; i < particles.length; i++) {
+                ctx.fillStyle = particles[i].col;
+                ctx.fillRect(particles[i].x, particles[i].y, 3, 3);
+            }
+            if (floatMsg) {
+                drawText(floatMsg.text, floatMsg.x, floatMsg.y, "#ffff55", 12, "center");
+            }
+            if (achMsg) {
+                ctx.fillStyle = "#00aa00";
+                ctx.fillRect(140, 436, 360, 20);
+                ctx.strokeStyle = "#ffff55";
+                ctx.strokeRect(140.5, 436.5, 359, 19);
+                drawText(achMsg.text, 320, 441, "#ffffff", 11, "center");
+            }
+            if (gameState === 0 && !lbOpen) {
+                ctx.fillStyle = "#0000aa";
+                ctx.fillRect(95, 102, 450, 346);
+                ctx.strokeStyle = "#ffff55";
+                ctx.strokeRect(95.5, 102.5, 449, 345);
+                drawText("ВЫБОР РЕЖИМА", 320, 114, "#ffff55", 18, "center");
+                const diffs = new Array("1. МЕДЛЕННО (x1)", "2. НОРМАЛЬНО (x2)", "3. БЫСТРО (x3)", "4. КИБЕР-ТУРБО (x4)");
+                const skinNames = new Array("КЛАССИКА", "НЕОН", "ЗОЛОТО", "РАДУГА");
+                const headNames = new Array("ПИКСЕЛЬ", "ДРАКОН", "РОБО-КОТ");
+                for (let d = 0; d < 4; d++) {
+                    const by = 144 + d * 24;
+                    if (d === difficulty) {
+                        ctx.fillStyle = "#00aa00";
+                        ctx.fillRect(135, by, 370, 19);
+                        drawText(diffs[d], 155, by + 4, "#ffffff", 12);
+                    } else {
+                        drawText(diffs[d], 155, by + 4, "#aaaaaa", 12);
+                    }
+                }
+                drawText("[P] РЕЖИМ: " + (twoPlayers ? "2 ИГРОКА (WASD vs СТРЕЛКИ)" : "1 ИГРОК"), 130, 252, "#55ffff", 12);
+                drawText("[T] СТЕНЫ: " + (wallsSolid ? "СМЕРТЬ" : "ПОРТАЛ") + "   [B] ЛАЗЕРЫ: " + (lasersOn ? "ВКЛ" : "ВЫКЛ"), 130, 274, "#55ffff", 12);
+                drawText("[C] СКИН: " + skinNames[skinId] + "   [H] ГОЛОВА: " + headNames[headId], 130, 296, "#55ffff", 12);
+                drawText("[N] ИМЯ (" + playerName + ")   [L] ЛИДЕРЫ   [M] ЗВУК", 130, 318, "#55ffff", 12);
+                drawText("БОНУСЫ: [$]+50 [S]ЛЁД [X]-4 [G]ПРИЗРАК [M]МАГНИТ [?]+100", 125, 346, "#55ff55", 11);
+                drawText("В ИГРЕ: [SPACE] ЛАЗЕР (-2 ХВОСТА) | [SHIFT] РЫВОК x2", 135, 366, "#55ff55", 11);
+                drawText("НАЖМИТЕ [ENTER] ДЛЯ СТАРТА", 320, 404, "#ffff55", 14, "center");
+                if (nameInput) {
+                    ctx.fillStyle = "#000000";
+                    ctx.fillRect(140, 210, 360, 65);
+                    ctx.strokeStyle = "#55ff55";
+                    ctx.strokeRect(140.5, 210.5, 359, 64);
+                    drawText("ВВЕДИТЕ ИМЯ И НАЖМИТЕ [ENTER]:", 155, 222, "#55ff55", 12);
+                    drawText(nameBuf + "_", 155, 245, "#ffff55", 13);
+                }
+            } else if (gameState === 2 && !lbOpen) {
+                ctx.fillStyle = "#aa0000";
+                ctx.fillRect(140, 175, 360, 165);
+                ctx.strokeStyle = "#ffff55";
+                ctx.strokeRect(140.5, 175.5, 359, 164);
+                drawText("ИГРА ОКОНЧЕНА!", 320, 192, "#ffff55", 18, "center");
+                drawText(winReason, 320, 226, "#ffff55", 12, "center");
+                const res = twoPlayers
+                    ? (playerName + ": " + score1 + "  |  ИГРОК 2: " + score2)
+                    : ("ВАШ СЧЁТ: " + score1 + "  |  РЕКОРД: " + board[difficulty].at(0).score);
+                drawText(res, 320, 250, "#ffffff", 12, "center");
+                drawText("[ENTER] - В ГЛАВНОЕ МЕНЮ", 320, 280, "#ffffff", 12, "center");
+                drawText("[L] - ТАБЛИЦА ЛИДЕРОВ", 320, 304, "#55ff55", 12, "center");
+            }
+            if (lbOpen) {
+                ctx.fillStyle = "#0000aa";
+                ctx.fillRect(120, 115, 400, 300);
+                ctx.strokeStyle = "#ffff55";
+                ctx.strokeRect(120.5, 115.5, 399, 299);
+                drawText("ТАБЛИЦА ЛИДЕРОВ", 320, 130, "#ffff55", 18, "center");
+                const tabs = new Array("МЕДЛ.", "НОРМ.", "БЫСТР.", "ТУРБО");
+                for (let c = 0; c < 4; c++) {
+                    const tx = 140 + c * 92;
+                    ctx.fillStyle = c === lbTab ? "#aa0000" : "#555555";
+                    ctx.fillRect(tx, 162, 82, 20);
+                    drawText(tabs[c], tx + 41, 166, "#ffffff", 11, "center");
+                }
+                for (let r = 0; r < 5; r++) {
+                    const ry = 198 + r * 34;
+                    const col = r === 0 ? "#ffff55" : "#ffffff";
+                    drawText("#" + (r + 1), 155, ry + 8, col, 12);
+                    drawText(board[lbTab][r].name, 195, ry + 8, col, 12);
+                    drawText(String(board[lbTab][r].score), 485, ry + 8, col, 12, "right");
+                }
+                drawText("[A/D] РЕЖИМ   [L/ESC] ЗАКРЫТЬ", 320, 382, "#55ffff", 12, "center");
+            }
+        }
+        setInterval(function () {
+            update();
+            render();
+            tick++;
+        }, 30);
+    </script>
+</body>
+
+</html>

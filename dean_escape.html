@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maked by DenisLikeGPT — Побег от декана</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: #0b0e14;
+            color: #f1f5f9;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 16px;
+            user-select: none;
+        }
+
+        .topbar {
+            width: 100%;
+            max-width: 800px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .back-btn {
+            text-decoration: none;
+            background: #1e293b;
+            color: #facc15;
+            border: 1px solid #334155;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 14px;
+        }
+
+        .back-btn:hover {
+            border-color: #facc15;
+        }
+
+        .title {
+            font-weight: 800;
+            font-size: 18px;
+            color: #facc15;
+        }
+
+        canvas {
+            background: #111827;
+            border: 3px solid #facc15;
+            border-radius: 10px;
+            box-shadow: 0 12px 35px rgba(0, 0, 0, 0.6);
+            max-width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .hint {
+            margin-top: 12px;
+            color: #94a3b8;
+            font-size: 13px;
+            text-align: center;
+        }
+
+        kbd {
+            background: #1e293b;
+            border: 1px solid #475569;
+            border-radius: 4px;
+            padding: 1px 6px;
+            color: #facc15;
+            font-family: monospace;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="topbar">
+        <a href="index.html" class="back-btn">← В каталог Maked by DenisLikeGPT</a>
+        <div class="title">ПОБЕГ ОТ ДЕКАНА</div>
+    </div>
+
+    <canvas id="game" width="800" height="450"></canvas>
+
+    <div class="hint">
+        Управление: <kbd>Пробел</kbd> / <kbd>W</kbd> / <kbd>↑</kbd> — прыжок (×2 в воздухе) &nbsp;|&nbsp;
+        <kbd>S</kbd> / <kbd>↓</kbd> — подкат &nbsp;|&nbsp;
+        <kbd>M</kbd> — звук &nbsp;|&nbsp; <kbd>1–4</kbd> — курс
+    </div>
+
+    <script>
+        const canvas = document.getElementById('game');
+        const ctx = canvas.getContext('2d');
+
+        // 8-битный звук без внешних файлов
+        let audioCtx = null;
+        let soundOn = true;
+        function beep(freq, dur = 0.08, type = 'square') {
+            if (!soundOn) return;
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + dur);
+            } catch (e) { }
+        }
+
+        const GROUND_Y = 365;
+        let gameState = 0; // 0 - меню, 1 - игра, 2 - пойман
+        let difficulty = 1; // 0..3 (1..4 курс)
+        let score = 0;
+        let bestScore = Number(localStorage.getItem('dean_escape_best') || 0);
+        let tick = 0;
+        let speed = 6;
+        let deanDist = 110; // расстояние до декана (0 = пойман)
+
+        const courses = [
+            { name: '1 КУРС (ЛЁГКИЙ)', baseSpeed: 5.5, mult: 1 },
+            { name: '2 КУРС (НОРМА)', baseSpeed: 6.8, mult: 1.5 },
+            { name: '3 КУРС (СЛОЖНО)', baseSpeed: 8.2, mult: 2 },
+            { name: '4 КУРС (ХАРДКОР)', baseSpeed: 9.8, mult: 3 }
+        ];
+
+        const player = {
+            x: 190,
+            y: GROUND_Y,
+            vy: 0,
+            w: 32,
+            h: 56,
+            jumps: 0,
+            ducking: false,
+            shield: 0,
+            coffee: 0,
+            flash: ''
+        };
+
+        let obstacles = [];
+        let bonuses = [];
+        let nextSpawn = 60;
+
+        function resetGame() {
+            score = 0;
+            tick = 0;
+            speed = courses[difficulty].baseSpeed;
+            deanDist = 115;
+            player.y = GROUND_Y;
+            player.vy = 0;
+            player.jumps = 0;
+            player.ducking = false;
+            player.shield = 0;
+            player.coffee = 0;
+            player.flash = '';
+            obstacles = [];
+            bonuses = [];
+            nextSpawn = 50;
+            gameState = 1;
+            beep(880, 0.1);
+        }
+
+        function jump() {
+            if (gameState !== 1) return;
+            if (player.jumps < 2) {
+                player.vy = player.jumps === 0 ? -13.5 : -11.5;
+                player.jumps++;
+                player.ducking = false;
+                beep(player.jumps === 1 ? 520 : 740, 0.08);
+            }
+        }
+
+        function spawnEntity() {
+            const r = Math.random();
+            if (r < 0.36) {
+                // Стопка курсовых (перепрыгнуть)
+                obstacles.push({ type: 'books', x: 830, y: GROUND_Y - 38, w: 36, h: 38 });
+            } else if (r < 0.68) {
+                // Турникет / летающий приказ (подкат или высокий прыжок)
+                obstacles.push({ type: 'gate', x: 830, y: GROUND_Y - 82, w: 46, h: 46 });
+            } else if (r < 0.86) {
+                // Лужа пролитого кофе (замедляет, декан догоняет)
+                obstacles.push({ type: 'puddle', x: 830, y: GROUND_Y - 10, w: 54, h: 12 });
+            } else {
+                // Бонус: справка (щит) или энергетик (отрыв от декана)
+                const isShield = Math.random() < 0.5;
+                bonuses.push({
+                    type: isShield ? 'shield' : 'coffee',
+                    x: 830,
+                    y: GROUND_Y - (Math.random() < 0.5 ? 42 : 95),
+                    w: 28,
+                    h: 28
+                });
+            }
+        }
+
+        function hitBox(a, b) {
+            return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+        }
+
+        function update() {
+            tick++;
+            if (gameState !== 1) return;
+
+            const curSpeed = speed + (player.coffee > 0 ? 3.5 : 0);
+            score += 0.18 * courses[difficulty].mult;
+            speed = courses[difficulty].baseSpeed + Math.min(6, score / 280);
+
+            if (player.shield > 0) player.shield--;
+            if (player.coffee > 0) {
+                player.coffee--;
+                deanDist = Math.min(145, deanDist + 0.25);
+            } else {
+                // Декан медленно подбирается ближе
+                deanDist = Math.max(55, deanDist - 0.03);
+            }
+
+            // Физика студента
+            player.h = player.ducking && player.y >= GROUND_Y ? 30 : 56;
+            player.y += player.vy;
+            if (player.y < GROUND_Y) {
+                player.vy += 0.68;
+            } else {
+                player.y = GROUND_Y;
+                player.vy = 0;
+                player.jumps = 0;
+            }
+
+            nextSpawn--;
+            if (nextSpawn <= 0) {
+                spawnEntity();
+                nextSpawn = Math.max(38, Math.floor(85 - speed * 3 + Math.random() * 35));
+            }
+
+            const pBox = { x: player.x + 4, y: player.y - player.h + 2, w: player.w - 8, h: player.h - 2 };
+
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                const o = obstacles[i];
+                o.x -= curSpeed;
+                if (hitBox(pBox, o)) {
+                    if (player.shield > 0) {
+                        player.shield = 0;
+                        player.flash = 'СПРАВКА СПАСЛА!';
+                        beep(950, 0.12);
+                        obstacles.splice(i, 1);
+                        continue;
+                    } else if (o.type === 'puddle') {
+                        deanDist -= 35;
+                        player.flash = 'СПОТКНУЛСЯ!';
+                        beep(220, 0.15);
+                        obstacles.splice(i, 1);
+                    } else {
+                        // Прямое столкновение
+                        deanDist -= 58;
+                        player.flash = 'ДЕКАН БЛИЗКО!';
+                        beep(180, 0.18);
+                        obstacles.splice(i, 1);
+                    }
+                    if (deanDist <= 0) {
+                        deanDist = 0;
+                        gameState = 2;
+                        if (Math.floor(score) > bestScore) {
+                            bestScore = Math.floor(score);
+                            localStorage.setItem('dean_escape_best', bestScore);
+                        }
+                        beep(140, 0.35, 'sawtooth');
+                    }
+                } else if (o.x + o.w < -40) {
+                    obstacles.splice(i, 1);
+                }
+            }
+
+            for (let i = bonuses.length - 1; i >= 0; i--) {
+                const b = bonuses[i];
+                b.x -= curSpeed;
+                if (hitBox(pBox, b)) {
+                    if (b.type === 'shield') {
+                        player.shield = 360;
+                        player.flash = 'СПРАВКА (ЩИТ)!';
+                        beep(1050, 0.1);
+                    } else {
+                        player.coffee = 220;
+                        score += 25;
+                        player.flash = 'ЭНЕРГЕТИК +25!';
+                        beep(1250, 0.1);
+                    }
+                    bonuses.splice(i, 1);
+                } else if (b.x + b.w < -40) {
+                    bonuses.splice(i, 1);
+                }
+            }
+        }
+
+        function drawCorridor() {
+            // Стены коридора
+            ctx.fillStyle = '#1e1b4b';
+            ctx.fillRect(0, 0, 800, GROUND_Y);
+
+            // Окна и двери аудиторий на фоне
+            const shift = (tick * (gameState === 1 ? speed * 0.5 : 1)) % 220;
+            for (let x = -shift; x < 850; x += 220) {
+                // Дверь аудитории
+                ctx.fillStyle = '#312e81';
+                ctx.fillRect(x + 30, 150, 74, GROUND_Y - 150);
+                ctx.strokeStyle = '#6366f1';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(x + 30, 150, 74, GROUND_Y - 150);
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(x + 52, 168, 30, 14);
+                ctx.fillStyle = '#0f172a';
+                ctx.font = 'bold 10px monospace';
+                ctx.fillText('АУД', x + 58, 178);
+
+                // Стенд расписания
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(x + 135, 175, 58, 44);
+                ctx.strokeStyle = '#38bdf8';
+                ctx.strokeRect(x + 135, 175, 58, 44);
+            }
+
+            // Пол
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(0, GROUND_Y, 800, 450 - GROUND_Y);
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(0, GROUND_Y, 800, 4);
+        }
+
+        function drawDean(x, y) {
+            const bob = Math.sin(tick * 0.35) * 4;
+            // Плащ декана
+            ctx.fillStyle = '#dc2626';
+            ctx.fillRect(x, y - 62 + bob, 36, 62 - bob);
+            // Голова
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath();
+            ctx.arc(x + 18, y - 74 + bob, 13, 0, Math.PI * 2);
+            ctx.fill();
+            // Злые брови
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(x + 12, y - 78 + bob); ctx.lineTo(x + 20, y - 74 + bob);
+            ctx.moveTo(x + 28, y - 78 + bob); ctx.lineTo(x + 21, y - 74 + bob);
+            ctx.stroke();
+            // Приказ об отчислении в руке
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(x + 34, y - 48 + bob, 20, 24);
+            ctx.strokeStyle = '#ef4444';
+            ctx.strokeRect(x + 34, y - 48 + bob, 20, 24);
+            ctx.fillStyle = '#ef4444';
+            ctx.font = 'bold 12px monospace';
+            ctx.fillText('!', x + 41, y - 32 + bob);
+        }
+
+        function drawPlayer() {
+            const x = player.x;
+            const y = player.y;
+            const h = player.h;
+
+            // Щит справки
+            if (player.shield > 0) {
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(x + 16, y - h / 2, 38, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            // Рюкзак
+            ctx.fillStyle = '#16a34a';
+            ctx.fillRect(x - 8, y - h + 14, 10, h - 22);
+
+            // Тело
+            ctx.fillStyle = player.coffee > 0 ? '#facc15' : '#22c55e';
+            ctx.fillRect(x, y - h + 14, 28, h - 20);
+
+            // Голова
+            ctx.fillStyle = '#fca5a5';
+            ctx.beginPath();
+            ctx.arc(x + 15, y - h + 6, 10, 0, Math.PI * 2);
+            ctx.fill();
+            // Шапка
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(x + 5, y - h - 5, 20, 6);
+            // Ноги (анимация бега)
+            const leg = Math.sin(tick * 0.4) * 6;
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(x + 8, y - 6); ctx.lineTo(x + 8 - leg, y);
+            ctx.moveTo(x + 20, y - 6); ctx.lineTo(x + 20 + leg, y);
+            ctx.stroke();
+        }
+        function drawEntities() {
+            for (const o of obstacles) {
+                if (o.type === 'books') {
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.fillRect(o.x, o.y, o.w, o.h);
+                    ctx.strokeStyle = '#fef08a';
+                    ctx.strokeRect(o.x, o.y, o.w, o.h);
+                    ctx.fillStyle = '#0f172a';
+                    ctx.font = 'bold 10px monospace';
+                    ctx.fillText('КУРС', o.x + 5, o.y + 23);
+                } else if (o.type === 'gate') {
+                    ctx.fillStyle = '#ef4444';
+                    ctx.fillRect(o.x, o.y, o.w, o.h);
+                    ctx.strokeStyle = '#facc15';
+                    ctx.strokeRect(o.x, o.y, o.w, o.h);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'bold 10px monospace';
+                    ctx.fillText('ПРИКАЗ', o.x + 4, o.y + 26);
+                } else {
+                    ctx.fillStyle = '#78350f';
+                    ctx.beginPath();
+                    ctx.ellipse(o.x + o.w / 2, o.y + 6, o.w / 2, 6, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+            for (const b of bonuses) {
+                ctx.fillStyle = b.type === 'shield' ? '#38bdf8' : '#facc15';
+                ctx.fillRect(b.x, b.y, b.w, b.h);
+                ctx.strokeStyle = '#ffffff';
+                ctx.strokeRect(b.x, b.y, b.w, b.h);
+                ctx.fillStyle = '#0f172a';
+                ctx.font = 'bold 11px monospace';
+                ctx.fillText(b.type === 'shield' ? 'СПР' : 'КОФ', b.x + 3, b.y + 18);
+            }
+        }
+        function drawHUD() {
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+            ctx.fillRect(14, 14, 772, 38);
+            ctx.strokeStyle = '#facc15';
+            ctx.strokeRect(14, 14, 772, 38);
+            ctx.fillStyle = '#f1f5f9';
+            ctx.font = 'bold 14px monospace';
+            ctx.fillText(ДИСТАНЦИЯ: ${ Math.floor(score) } м, 26, 38);
+            ctx.fillStyle = '#facc15';
+            ctx.fillText(РЕКОРД: ${ bestScore } м, 220, 38);
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillText(courses[difficulty].name, 395, 38);
+            ctx.fillStyle = soundOn ? '#4ade80' : '#f87171';
+            ctx.fillText([M] ЗВУК: ${ soundOn? 'ВКЛ': 'ВЫКЛ' }, 645, 38);
+            if (player.flash && gameState === 1) {
+                ctx.fillStyle = '#facc15';
+                ctx.font = 'bold 14px monospace';
+                ctx.fillText(player.flash, player.x - 10, player.y - player.h - 18);
+            }
+        }
+        function drawOverlay() {
+            if (gameState === 0) {
+                ctx.fillStyle = 'rgba(11, 14, 20, 0.88)';
+                ctx.fillRect(160, 85, 480, 275);
+                ctx.strokeStyle = '#facc15';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(160, 85, 480, 275);
+                ctx.fillStyle = '#facc15';
+                ctx.font = 'bold 24px monospace';
+                ctx.fillText('ПОБЕГ ОТ ДЕКАНА', 282, 125);
+                ctx.font = 'bold 14px monospace';
+                courses.forEach((c, idx) => {
+                    const y = 152 + idx * 34;
+                    if (idx === difficulty) {
+                        ctx.fillStyle = '#2563eb';
+                        ctx.fillRect(195, y, 410, 26);
+                        ctx.strokeStyle = '#facc15';
+                        ctx.strokeRect(195, y, 410, 26);
+                        ctx.fillStyle = '#ffffff';
+                    } else {
+                        ctx.fillStyle = '#94a3b8';
+                    }
+                    ctx.fillText(${ idx + 1}.${ c.name }, 215, y + 18);
+            });
+            ctx.fillStyle = '#4ade80';
+            ctx.fillText('НАЖМИ [ENTER] ИЛИ [ПРОБЕЛ] ДЛЯ СТАРТА', 228, 325);
+        } else if (gameState === 2) {
+            ctx.fillStyle = 'rgba(127, 29, 29, 0.92)';
+            ctx.fillRect(180, 115, 440, 210);
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(180, 115, 440, 210);
+            ctx.fillStyle = '#facc15';
+            ctx.font = 'bold 26px monospace';
+            ctx.fillText('ДЕКАН ДОГНАЛ!', 295, 160);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 16px monospace';
+            ctx.fillText(ПРОБЕЖАЛ: ${ Math.floor(score) } м   РЕКОРД: ${ bestScore } м, 235, 205);
+            ctx.fillStyle = '#fef08a';
+            ctx.font = 'bold 14px monospace';
+            ctx.fillText('[ENTER] / [ПРОБЕЛ] — БЕЖАТЬ СНОВА', 248, 255);
+            ctx.fillText('[BACKSPACE] — СМЕНИТЬ КУРС', 278, 285);
+        }
+}
+        function loop() {
+            update();
+            ctx.clearRect(0, 0, 800, 450);
+            drawCorridor();
+            drawEntities();
+            drawDean(player.x - deanDist, GROUND_Y);
+            drawPlayer();
+            drawHUD();
+            drawOverlay();
+            requestAnimationFrame(loop);
+        }
+        window.addEventListener('keydown', (e) => {
+            if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+            if (e.code === 'KeyM') {
+                soundOn = !soundOn;
+                beep(700, 0.06);
+            }
+            if (gameState === 0) {
+                if (e.code === 'ArrowUp' || e.code === 'KeyW') difficulty = (difficulty + 3) % 4;
+                if (e.code === 'ArrowDown' || e.code === 'KeyS') difficulty = (difficulty + 1) % 4;
+                if (e.code === 'Digit1') difficulty = 0;
+                if (e.code === 'Digit2') difficulty = 1;
+                if (e.code === 'Digit3') difficulty = 2;
+                if (e.code === 'Digit4') difficulty = 3;
+                if (e.code === 'Enter' || e.code === 'Space') resetGame();
+            } else if (gameState === 1) {
+                if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') jump();
+                if (e.code === 'ArrowDown' || e.code === 'KeyS') player.ducking = true;
+            } else if (gameState === 2) {
+                if (e.code === 'Enter' || e.code === 'Space') resetGame();
+                if (e.code === 'Backspace') gameState = 0;
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'ArrowDown' || e.code === 'KeyS') player.ducking = false;
+        });
+        canvas.addEventListener('mousedown', () => {
+            if (gameState === 0 || gameState === 2) resetGame();
+            else jump();
+        });
+        loop();
+        ctx.fill();
+
+        // Красная кепка
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(x + 5, y - h - 5, 20, 6);
+
+        // Ноги (анимация бега)
+        const leg = Math.sin(tick * 0.4) * 6;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(x + 8, y - 6); ctx.lineTo(x + 8 - leg, y);
+        ctx.moveTo(x + 20, y - 6); ctx.lineTo(x + 20 + leg, y);
+        ctx.stroke();
+}
+
+        function drawEntities() {
+            for (const o of obstacles) {
+                if (o.type === 'books') {
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.fillRect(o.x, o.y, o.w, o.h);
+                    ctx.strokeStyle = '#fef08a';
+                    ctx.strokeRect(o.x, o.y, o.w, o.h);
+                    ctx.fillStyle = '#0f172a';
+                    ctx.font = 'bold 10px monospace';
+                    ctx.fillText('КУРС', o.x + 5, o.y + 23);
+                } else if (o.type === 'gate') {
+                    ctx.fillStyle = '#ef4444';
+                    ctx.fillRect(o.x, o.y, o.w, o.h);
+                    ctx.strokeStyle = '#facc15';
+                    ctx.strokeRect(o.x, o.y, o.w, o.h);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'bold 10px monospace';
+                    ctx.fillText('ПРИКАЗ', o.x + 4, o.y + 26);
+                } else {
+                    ctx.fillStyle = '#78350f';
+                    ctx.beginPath();
+                    ctx.ellipse(o.x + o.w / 2, o.y + 6, o.w / 2, 6, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            for (const b of bonuses) {
+                ctx.fillStyle = b.type === 'shield' ? '#38bdf8' : '#facc15';
+                ctx.fillRect(b.x, b.y, b.w, b.h);
+                ctx.strokeStyle = '#ffffff';
+                ctx.strokeRect(b.x, b.y, b.w, b.h);
+                ctx.fillStyle = '#0f172a';
+                ctx.font = 'bold 11px monospace';
+                ctx.fillText(b.type === 'shield' ? 'СПР' : 'КОФ', b.x + 3, b.y + 18);
+            }
+        }
+
+        function drawHUD() {
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+            ctx.fillRect(14, 14, 772, 38);
+            ctx.strokeStyle = '#facc15';
+            ctx.strokeRect(14, 14, 772, 38);
+
+            ctx.fillStyle = '#f1f5f9';
+            ctx.font = 'bold 14px monospace';
+            ctx.fillText(`ДИСТАНЦИЯ: ${Math.floor(score)} м`, 26, 38);
+            ctx.fillStyle = '#facc15';
+            ctx.fillText(`РЕКОРД: ${bestScore} м`, 220, 38);
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillText(courses[difficulty].name, 395, 38);
+            ctx.fillStyle = soundOn ? '#4ade80' : '#f87171';
+            ctx.fillText(`[M] ЗВУК: ${soundOn ? 'ВКЛ' : 'ВЫКЛ'}`, 645, 38);
+
+            if (player.flash && gameState === 1) {
+                ctx.fillStyle = '#facc15';
+                ctx.font = 'bold 14px monospace';
+                ctx.fillText(player.flash, player.x - 10, player.y - player.h - 18);
+            }
+        }
+
+        function drawOverlay() {
+            if (gameState === 0) {
+                ctx.fillStyle = 'rgba(11, 14, 20, 0.88)';
+                ctx.fillRect(160, 85, 480, 275);
+                ctx.strokeStyle = '#facc15';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(160, 85, 480, 275);
+
+                ctx.fillStyle = '#facc15';
+                ctx.font = 'bold 24px monospace';
+                ctx.fillText('ПОБЕГ ОТ ДЕКАНА', 282, 125);
+
+                ctx.font = 'bold 14px monospace';
+                courses.forEach((c, idx) => {
+                    const y = 152 + idx * 34;
+                    if (idx === difficulty) {
+                        ctx.fillStyle = '#2563eb';
+                        ctx.fillRect(195, y, 410, 26);
+                        ctx.strokeStyle = '#facc15';
+                        ctx.strokeRect(195, y, 410, 26);
+                        ctx.fillStyle = '#ffffff';
+                    } else {
+                        ctx.fillStyle = '#94a3b8';
+                    }
+                    ctx.fillText(`${idx + 1}. ${c.name}`, 215, y + 18);
+                });
+
+                ctx.fillStyle = '#4ade80';
+                ctx.fillText('НАЖМИ [ENTER] ИЛИ [ПРОБЕЛ] ДЛЯ СТАРТА', 228, 325);
+            } else if (gameState === 2) {
+                ctx.fillStyle = 'rgba(127, 29, 29, 0.92)';
+                ctx.fillRect(180, 115, 440, 210);
+                ctx.strokeStyle = '#facc15';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(180, 115, 440, 210);
+
+                ctx.fillStyle = '#facc15';
+                ctx.font = 'bold 26px monospace';
+                ctx.fillText('ДЕКАН ДОГНАЛ!', 295, 160);
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 16px monospace';
+                ctx.fillText(`ПРОБЕЖАЛ: ${Math.floor(score)} м   РЕКОРД: ${bestScore} м`, 235, 205);
+
+                ctx.fillStyle = '#fef08a';
+                ctx.font = 'bold 14px monospace';
+                ctx.fillText('[ENTER] / [ПРОБЕЛ] — БЕЖАТЬ СНОВА', 248, 255);
+                ctx.fillText('[BACKSPACE] — СМЕНИТЬ КУРС', 278, 285);
+            }
+        }
+
+        function loop() {
+            update();
+            ctx.clearRect(0, 0, 800, 450);
+            drawCorridor();
+            drawEntities();
+            drawDean(player.x - deanDist, GROUND_Y);
+            drawPlayer();
+            drawHUD();
+            drawOverlay();
+            requestAnimationFrame(loop);
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+
+            if (e.code === 'KeyM') {
+                soundOn = !soundOn;
+                beep(700, 0.06);
+            }
+
+            if (gameState === 0) {
+                if (e.code === 'ArrowUp' || e.code === 'KeyW') difficulty = (difficulty + 3) % 4;
+                if (e.code === 'ArrowDown' || e.code === 'KeyS') difficulty = (difficulty + 1) % 4;
+                if (e.code === 'Digit1') difficulty = 0;
+                if (e.code === 'Digit2') difficulty = 1;
+                if (e.code === 'Digit3') difficulty = 2;
+                if (e.code === 'Digit4') difficulty = 3;
+                if (e.code === 'Enter' || e.code === 'Space') resetGame();
+            } else if (gameState === 1) {
+                if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') jump();
+                if (e.code === 'ArrowDown' || e.code === 'KeyS') player.ducking = true;
+            } else if (gameState === 2) {
+                if (e.code === 'Enter' || e.code === 'Space') resetGame();
+                if (e.code === 'Backspace') gameState = 0;
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'ArrowDown' || e.code === 'KeyS') player.ducking = false;
+        });
+
+        canvas.addEventListener('mousedown', () => {
+            if (gameState === 0 || gameState === 2) resetGame();
+            else jump();
+        });
+
+        loop();
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,64 @@
+#
+!cyber_snake.cpp cstdio cstdlib cstring graphics.h keys_n_colors.h limits.h stdio.h stdlib.h string.h windows.h #<#>
+!dean_escape.cpp cmath cstdio cstdlib cstring graphics.h keys_n_colors.h limits limits.h math.h stdio.h stdlib.h string.h type_traits windows.h #<#>
+!session_time.cpp cmath cstdio cstdlib cstring graphics.h keys_n_colors.h limits limits.h math.h stdio.h stdlib.h string.h type_traits windows.h #<#>
+Entity _type_ #<dean_escape.cpp>
+LaserWall _type_ #<cyber_snake.cpp>
+LeaderEntry _type_ #<cyber_snake.cpp>
+Particle _type_ #<cyber_snake.cpp>
+checkHit(int ax, int ay, int aw, int ah, int bx, int by, int bw, int bh) -> bool #<dean_escape.cpp>
+drawBMO(int x, int y, int tick) -> void #<session_time.cpp>
+drawBadge(int x, int y, const char* label, int w, int bgCol) -> void #<session_time.cpp>
+drawCoffeeCupBonus(int x, int y) -> void #<session_time.cpp>
+drawCoinBonus(int x, int y) -> void #<session_time.cpp>
+drawCorridor(int tick, float speed, int gameState) -> void #<dean_escape.cpp>
+drawDean(int x, int y, int tick) -> void #<dean_escape.cpp>
+drawDekanatWindow(int x, int y, int tick) -> void #<session_time.cpp>
+drawEntities(Entity list[], int maxCount) -> void #<dean_escape.cpp>
+drawFinnStudent(int x, int y, int shirtColor, int tick) -> void #<session_time.cpp>
+drawFlyingPaper(int x, int y) -> void #<session_time.cpp>
+drawHead(int px, int py, int dx, int dy, int headType, int nearFood, int tick) -> void #<cyber_snake.cpp>
+drawIceKingdom(int x, int y, int iceColor) -> void #<session_time.cpp>
+drawJakeCoffee(int x, int y, int dogColor, int tick) -> void #<session_time.cpp>
+drawPlayerWithCart(int x, int y, int dir, int tick, int flashTimer, const char* flashText, int isMoving, int cartLoad, int coffeeBoost, int dashTimer, int hasGodMode, int hasShield, int hasMagnet, int freezeTimer, int confuseTimer, const char* playerName) -> void #<session_time.cpp>
+drawProfessor(int x, int y, int profType, int tick, int attackTimer, int targetX) -> void #<session_time.cpp>
+drawScene(int itemX[], int itemY[], int itemType[], int count, int variant, int tick, int denisX, int denisDir, int flashTimer, const char* flashText, int isMoving, int score, int bestScore, int lives, int cartLoad, int coffeeBoost, int dashTimer, int attackTimer, int targetX, int soundOn, int gameState, int difficulty, int settingsOpen, int settingsCursor, int speedLevel, int profType, const char* playerName, int nameInputMode, const char* nameBuffer, int cheatMode, int cheatInputMode, const char* cheatBuffer, int cheatError, int resetDone, int magnetBuff, int shieldBuff, int x5Buff, int freezeTimer, int fireRainTimer, int confuseTimer) -> void #<session_time.cpp>
+drawSettingsMenu(int cursor, int soundOn, int variant, int speedLevel, int profType, const char* playerName, int nameInputMode, const char* nameBuffer, int cheatMode, int cheatInputMode, const char* cheatBuffer, int cheatError, int resetDone, int tick) -> void #<session_time.cpp>
+drawStartMenu(int selectedDiff, int bestScore, const char* playerName, int tick) -> void #<session_time.cpp>
+drawStudent(int x, int y, int h, int tick, int shield, int coffee) -> void #<dean_escape.cpp>
+drawSwordBanner(int x, int y, const char* title) -> void #<session_time.cpp>
+getSkinColor(int skin, int idx, int tick, int ghost, int slow) -> int #<cyber_snake.cpp>
+initLeaderboard(LeaderEntry board[4][5]) -> void #<cyber_snake.cpp>
+isLaserCell(LaserWall walls[], int wCount, int cx, int cy) -> bool #<cyber_snake.cpp>
+loadBest() -> int #<dean_escape.cpp>
+loadHighScore() -> int #<session_time.cpp>
+loadLeaderboard(LeaderEntry board[4][5]) -> void #<cyber_snake.cpp>
+main() -> int #<cyber_snake.cpp>
+pasteFromClipboard(char* buffer, int maxLen) -> void #<session_time.cpp>
+playTone(int freq, int dur, int soundOn) -> void #<cyber_snake.cpp>
+relocateLasers(LaserWall walls[], int wCount, int cols, int rows, int s1X[], int s1Y[], int s1Len, int s2X[], int s2Y[], int s2Len, int twoPlayers) -> void #<cyber_snake.cpp>
+resetRound(int itemX[], int itemY[], int itemType[], int count, int difficulty, int& score, int& lives, int& maxLives, int& cartLoad, int& coffeeBoost, int& dashTimer, int& attackTimer, int& denisX, int& denisDir, int& magnetBuff, int& shieldBuff, int& x5Buff, int& freezeTimer, int& fireRainTimer, int& confuseTimer) -> void #<session_time.cpp>
+saveBest(int best) -> void #<dean_escape.cpp>
+saveHighScore(int best) -> void #<session_time.cpp>
+saveLeaderboard(LeaderEntry board[4][5]) -> void #<cyber_snake.cpp>
+spawnSparks(Particle parts[], int maxP, int gx, int gy, int col) -> void #<cyber_snake.cpp>
+spawnTypeByDiff(int i, int difficulty) -> int #<session_time.cpp>
+submitScore(LeaderEntry board[4][5], int diff, const char* playerName, int score) -> void #<cyber_snake.cpp>
+	Entity::active : int #<dean_escape.cpp>
+	Entity::type : int #<dean_escape.cpp>
+	Entity::x : float #<dean_escape.cpp>
+	Entity::y : int #<dean_escape.cpp>
+	Entity::w : int #<dean_escape.cpp>
+	Entity::h : int #<dean_escape.cpp>
+	LaserWall::x : int #<cyber_snake.cpp>
+	LaserWall::y : int #<cyber_snake.cpp>
+	LaserWall::len : int #<cyber_snake.cpp>
+	LaserWall::horiz : int #<cyber_snake.cpp>
+	LeaderEntry::name : char[] #<cyber_snake.cpp>
+	LeaderEntry::score : int #<cyber_snake.cpp>
+	Particle::x : float #<cyber_snake.cpp>
+	Particle::y : float #<cyber_snake.cpp>
+	Particle::vx : float #<cyber_snake.cpp>
+	Particle::vy : float #<cyber_snake.cpp>
+	Particle::life : int #<cyber_snake.cpp>
+	Particle::col : int #<cyber_snake.cpp>

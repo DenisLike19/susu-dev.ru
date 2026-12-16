@@ -1,0 +1,1268 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maked by DenisLikeGPT — ВРЕМЯ ОТЧИСЛЕНИЙ!</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: #0d1117;
+            color: #ffffff;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 16px;
+        }
+
+        .top-bar {
+            width: 100%;
+            max-width: 640px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #161b22;
+            border: 2px solid #f1c40f;
+            padding: 10px 14px;
+            margin-bottom: 12px;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .top-bar a {
+            padding: 6px 12px;
+            font-size: 13px;
+            font-weight: bold;
+            text-decoration: none;
+            border: 1px solid #f1c40f;
+            color: #ffffff;
+        }
+
+        .btn-back {
+            background: #1f6feb;
+        }
+
+        .btn-back:hover {
+            background: #388bfd;
+        }
+
+        .btn-dl {
+            background: #238636;
+        }
+
+        .btn-dl:hover {
+            background: #2ea043;
+        }
+
+        .title-tag {
+            color: #f1c40f;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        canvas {
+            border: 3px solid #f1c40f;
+            box-shadow: 0 0 0 4px #c0392b;
+            background: #0000aa;
+            max-width: 100%;
+            height: auto;
+            display: block;
+            image-rendering: pixelated;
+        }
+
+        .hint {
+            margin-top: 10px;
+            color: #8b949e;
+            font-size: 12px;
+            text-align: center;
+            max-width: 640px;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="top-bar">
+        <a class="btn-back" href="index.html">← В каталог</a>
+        <span class="title-tag">Maked by DenisLikeGPT</span>
+        <a class="btn-dl" href="session_time.cpp" download="session_time.cpp">Скачать .cpp</a>
+    </div>
+
+    <canvas id="game" width="640" height="480"></canvas>
+    <div class="hint">Управление: [A/D] или [←/→] — бег | [Shift/W] — рывок | [S/Пробел] — сдать в деканат (от 8 долгов)
+        | [0] — настройки | [L] — лидеры</div>
+
+    <script>
+        const SUPABASE_URL = "";
+        const SUPABASE_KEY = "";
+
+        const canvas = document.getElementById("game");
+        const ctx = canvas.getContext("2d");
+
+        const SECRET_CODE = "9840794904914479004180335558591416572884492567628674161800709001";
+        const PRESET_NAMES = ["ДЕНИС", "СТУДЕНТ", "МАКС", "АНДРЕЙ", "АРТЕМ", "ДИМА", "САША", "ИВАН", "ЛЕХА"];
+
+        const C = {
+            BLACK: "#000000",
+            BLUE: "#0000aa",
+            GREEN: "#00aa00",
+            CYAN: "#00aaaa",
+            RED: "#aa0000",
+            MAGENTA: "#aa00aa",
+            BROWN: "#aa5500",
+            LIGHTGRAY: "#aaaaaa",
+            DARKGRAY: "#555555",
+            LIGHTBLUE: "#5555ff",
+            LIGHTGREEN: "#55ff55",
+            LIGHTCYAN: "#55ffff",
+            LIGHTRED: "#ff5555",
+            LIGHTMAGENTA: "#ff55ff",
+            YELLOW: "#ffff55",
+            WHITE: "#ffffff"
+        };
+
+        let audioCtx = null;
+        function playTone(freq, dur, soundOn) {
+            if (!soundOn) return;
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === "suspended") audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = "square";
+                osc.frequency.value = freq;
+                gain.gain.value = 0.04;
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                setTimeout(function () { osc.stop(); }, dur);
+            } catch (e) { }
+        }
+
+        let board = [];
+        for (let c = 0; c < 4; c++) {
+            board.push([]);
+            for (let r = 0; r < 5; r++) {
+                board[c].push({ name: "---", score: 0 });
+            }
+        }
+
+        function loadLocalBoard() {
+            try {
+                const saved = JSON.parse(localStorage.getItem("st_leaderboard_v2"));
+                if (Array.isArray(saved) && saved.length === 4) {
+                    board = saved;
+                }
+            } catch (e) { }
+        }
+
+        function saveLocalBoard() {
+            try {
+                localStorage.setItem("st_leaderboard_v2", JSON.stringify(board));
+            } catch (e) { }
+        }
+
+        async function syncOnlineLeaderboard(course) {
+            if (!SUPABASE_URL || !SUPABASE_KEY) return;
+            try {
+                const res = await fetch(
+                    SUPABASE_URL + "/rest/v1/leaderboard?course=eq." + course + "&order=score.desc&limit=5",
+                    { headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY } }
+                );
+                const data = await res.json();
+                if (Array.isArray(data)) {
+                    for (let r = 0; r < 5; r++) {
+                        board[course][r] = data[r]
+                            ? { name: String(data[r].name).slice(0, 12), score: Number(data[r].score) || 0 }
+                            : { name: "---", score: 0 };
+                    }
+                    saveLocalBoard();
+                }
+            } catch (e) { }
+        }
+
+        async function submitScore(course, name, sc) {
+            if (sc <= 0) return;
+            const cleanName = (name && name.trim().length > 0) ? name.trim().slice(0, 12) : "ДЕНИС";
+            let pos = -1;
+            for (let r = 0; r < 5; r++) {
+                if (sc > board[course][r].score) {
+                    pos = r;
+                    break;
+                }
+            }
+            if (pos !== -1) {
+                for (let r = 4; r > pos; r--) {
+                    board[course][r] = { name: board[course][r - 1].name, score: board[course][r - 1].score };
+                }
+                board[course][pos] = { name: cleanName, score: sc };
+                saveLocalBoard();
+            }
+            if (SUPABASE_URL && SUPABASE_KEY) {
+                try {
+                    await fetch(SUPABASE_URL + "/rest/v1/leaderboard", {
+                        method: "POST",
+                        headers: {
+                            apikey: SUPABASE_KEY,
+                            Authorization: "Bearer " + SUPABASE_KEY,
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({ name: cleanName, course: course, score: sc })
+                    });
+                    await syncOnlineLeaderboard(course);
+                } catch (e) { }
+            }
+        }
+
+        loadLocalBoard();
+        for (let c = 0; c < 4; c++) {
+            syncOnlineLeaderboard(c);
+        }
+
+        let profile = {
+            name: "ДЕНИС",
+            soundOn: 1,
+            variant: 0,
+            speedLevel: 0,
+            profType: 0
+        };
+        try {
+            const p = JSON.parse(localStorage.getItem("st_profile_v2"));
+            if (p) {
+                if (p.name) profile.name = p.name;
+                if (typeof p.soundOn === "number") profile.soundOn = p.soundOn;
+                if (typeof p.variant === "number") profile.variant = p.variant;
+                if (typeof p.speedLevel === "number") profile.speedLevel = p.speedLevel;
+                if (typeof p.profType === "number") profile.profType = p.profType;
+            }
+        } catch (e) { }
+
+        function saveProfile() {
+            try {
+                localStorage.setItem("st_profile_v2", JSON.stringify(profile));
+            } catch (e) { }
+        }
+
+        function bar(x1, y1, x2, y2, fillCol, strokeCol) {
+            ctx.fillStyle = fillCol;
+            ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
+            if (strokeCol) {
+                ctx.strokeStyle = strokeCol;
+                ctx.lineWidth = 1;
+                ctx.strokeRect(x1 + 0.5, y1 + 0.5, x2 - x1 - 1, y2 - y1 - 1);
+            }
+        }
+
+        function rect(x1, y1, x2, y2, strokeCol) {
+            ctx.strokeStyle = strokeCol;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(x1 + 0.5, y1 + 0.5, x2 - x1 - 1, y2 - y1 - 1);
+        }
+
+        function poly(pts, fillCol, strokeCol) {
+            ctx.beginPath();
+            ctx.moveTo(pts[0], pts[1]);
+            for (let i = 2; i < pts.length; i += 2) {
+                ctx.lineTo(pts[i], pts[i + 1]);
+            }
+            ctx.closePath();
+            if (fillCol) {
+                ctx.fillStyle = fillCol;
+                ctx.fill();
+            }
+            if (strokeCol) {
+                ctx.strokeStyle = strokeCol;
+                ctx.stroke();
+            }
+        }
+
+        function ellipse(x, y, rx, ry, fillCol, strokeCol) {
+            ctx.beginPath();
+            ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+            if (fillCol) {
+                ctx.fillStyle = fillCol;
+                ctx.fill();
+            }
+            if (strokeCol) {
+                ctx.strokeStyle = strokeCol;
+                ctx.stroke();
+            }
+        }
+
+        function line(x1, y1, x2, y2, col, width) {
+            ctx.strokeStyle = col;
+            ctx.lineWidth = width || 1;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+            ctx.lineWidth = 1;
+        }
+
+        function text(str, x, y, col, size, align) {
+            ctx.fillStyle = col;
+            ctx.font = "bold " + (size || 12) + "px 'Courier New', monospace";
+            ctx.textAlign = align || "left";
+            ctx.textBaseline = "top";
+            ctx.fillText(str, x, y);
+            ctx.textAlign = "left";
+        }
+
+        function drawSwordBanner(x, y, title) {
+            bar(x - 195, y - 5, x + 175, y + 5, C.LIGHTGRAY);
+            poly([x + 175, y - 6, x + 205, y, x + 175, y + 6], C.LIGHTGRAY);
+            bar(x - 180, y - 14, x - 172, y + 14, C.YELLOW);
+            bar(x - 205, y - 4, x - 180, y + 4, C.YELLOW);
+            ellipse(x - 207, y, 5, 5, C.YELLOW);
+            bar(x - 155, y - 16, x + 165, y + 16, C.RED, C.YELLOW);
+            text(title, x + 5, y - 8, C.WHITE, 18, "center");
+        }
+
+        function drawIceKingdom(x, y, iceColor) {
+            poly([x - 55, y, x - 35, y - 115, x - 10, y], iceColor);
+            poly([x - 20, y, x + 5, y - 155, x + 32, y], iceColor);
+            poly([x + 20, y, x + 48, y - 95, x + 70, y], iceColor);
+            poly([x - 35, y - 115, x - 41, y - 82, x - 28, y - 82], C.WHITE);
+            poly([x + 5, y - 155, x - 4, y - 112, x + 14, y - 112], C.WHITE);
+        }
+
+        function drawDekanatWindow(x, y, tick) {
+            const blink = Math.floor(tick / 6) % 2 === 0;
+            bar(x - 36, y - 92, x + 36, y, C.BROWN);
+            bar(x - 28, y - 74, x + 28, y - 34, blink ? C.YELLOW : C.LIGHTCYAN, C.BLACK);
+            line(x - 28, y - 50, x + 28, y - 50, C.BLACK);
+            bar(x - 34, y - 90, x + 34, y - 76, C.RED);
+            text("ДЕКАНАТ", x, y - 87, C.WHITE, 11, "center");
+            text("СДАТЬ[S]", x, y - 46, blink ? C.GREEN : C.RED, 10, "center");
+        }
+
+        function drawFinnStudent(x, y, shirtColor, tick) {
+            const wave = Math.floor(tick / 8) % 2 === 0 ? 0 : -4;
+            ellipse(x - 14, y - 46, 10, 16, C.GREEN);
+            line(x - 7, y - 26, x - 9, y - 4, C.BLACK, 3);
+            line(x + 7, y - 26, x + 9, y - 4, C.BLACK, 3);
+            ellipse(x - 11, y - 2, 6, 3, C.BLACK);
+            ellipse(x + 11, y - 2, 6, 3, C.BLACK);
+            bar(x - 12, y - 34, x + 12, y - 22, C.BLUE);
+            bar(x - 13, y - 56, x + 13, y - 34, shirtColor);
+            line(x - 13, y - 52, x - 22, y - 34, C.LIGHTRED, 3);
+            line(x + 13, y - 52, x + 24, y - 42 + wave, C.LIGHTRED, 3);
+            bar(x + 21, y - 56 + wave, x + 37, y - 36 + wave, C.RED, C.YELLOW);
+            text("2", x + 26, y - 51 + wave, C.WHITE, 11);
+            bar(x - 14, y - 82, x + 14, y - 56, C.WHITE);
+            ellipse(x, y - 82, 14, 10, C.WHITE);
+            ellipse(x - 10, y - 92, 4, 8, C.WHITE);
+            ellipse(x + 10, y - 92, 4, 8, C.WHITE);
+            ellipse(x, y - 70, 10, 8, C.LIGHTRED);
+            ellipse(x - 4, y - 71, 2, 2, C.BLACK);
+            ellipse(x + 4, y - 71, 2, 2, C.BLACK);
+            ellipse(x, y - 66, 3, 3, null, C.BLACK);
+        }
+
+        function drawJakeCoffee(x, y, dogColor, tick) {
+            const steam = Math.floor(tick / 5) % 4;
+            line(x - 10, y - 22, x - 12, y - 2, dogColor, 4);
+            line(x + 10, y - 22, x + 12, y - 2, dogColor, 4);
+            bar(x - 16, y - 64, x + 16, y - 20, dogColor);
+            ellipse(x, y - 64, 16, 14, dogColor);
+            ellipse(x, y - 20, 16, 10, dogColor);
+            ellipse(x - 17, y - 56, 4, 9, dogColor);
+            ellipse(x + 17, y - 56, 4, 9, dogColor);
+            ellipse(x - 6, y - 62, 5, 5, C.WHITE);
+            ellipse(x + 6, y - 62, 5, 5, C.WHITE);
+            ellipse(x - 5, y - 62, 3, 3, C.BLACK);
+            ellipse(x + 7, y - 62, 3, 3, C.BLACK);
+            ellipse(x, y - 54, 7, 4, dogColor);
+            ellipse(x, y - 56, 3, 2, C.BLACK);
+            line(x - 16, y - 44, x - 26, y - 34, dogColor, 3);
+            line(x + 16, y - 44, x + 26, y - 36, dogColor, 3);
+            bar(x + 23, y - 44, x + 34, y - 31, C.WHITE);
+            bar(x + 24, y - 43, x + 33, y - 40, C.BROWN);
+            line(x + 26, y - 47 - steam, x + 28, y - 55 - steam, C.WHITE);
+            line(x + 31, y - 49 - steam, x + 33, y - 57 - steam, C.WHITE);
+            poly([x - 12, y - 74, x + 12, y - 74, x + 16, y - 90, x - 2, y - 88], C.RED);
+            bar(x - 13, y - 77, x + 13, y - 72, C.WHITE);
+            ellipse(x + 17, y - 90, 4, 4, C.WHITE);
+        }
+        function drawBMO(x, y, tick) {
+            bar(x - 17, y - 46, x + 17, y - 10, C.CYAN);
+            const alert = Math.floor(tick / 10) % 2 === 0;
+            bar(x - 13, y - 42, x + 13, y - 24, alert ? C.RED : C.LIGHTGREEN);
+            text(alert ? "222" : "2", x, y - 38, alert ? C.YELLOW : C.RED, 11, "center");
+            bar(x - 9, y - 19, x - 5, y - 15, C.YELLOW);
+            ellipse(x + 7, y - 17, 2, 2, C.RED);
+            line(x - 7, y - 10, x - 7, y - 2, C.BLACK, 2);
+            line(x + 7, y - 10, x + 7, y - 2, C.BLACK, 2);
+            line(x - 17, y - 26, x - 24, y - 18, C.BLACK, 2);
+            line(x + 17, y - 26, x + 24, y - 18, C.BLACK, 2);
+            poly([x - 10, y - 46, x + 10, y - 46, x, y - 60], C.RED);
+            ellipse(x, y - 61, 3, 3, C.WHITE);
+        }
+        function drawProfessor(x, y, profType, tick, attackTimer, targetX) {
+            const pulse = Math.floor(tick / 4) % 3;
+            const robeCol = profType === 0 ? C.BLUE : (profType === 1 ? C.RED : C.DARKGRAY);
+            const skinCol = profType === 0 ? C.LIGHTBLUE : (profType === 1 ? C.YELLOW : C.LIGHTGREEN);
+            const boltCol = profType === 0 ? C.LIGHTCYAN : (profType === 1 ? C.YELLOW : C.LIGHTGREEN);
+            poly([x - 26, y, x + 26, y, x + 16, y - 66, x - 16, y - 66], robeCol);
+            ellipse(x, y - 76, 13, 12, skinCol);
+            if (profType === 0) {
+                poly([x - 16, y - 72, x + 16, y - 72, x + 12, y - 22, x, y - 14, x - 12, y - 22], C.WHITE);
+                poly([x - 12, y - 85, x + 12, y - 85, x + 12, y - 98, x + 6, y - 91, x, y - 102, x - 6, y - 91, x - 12, y - 98], C.YELLOW);
+            } else if (profType === 1) {
+                poly([x - 14, y - 84, x + 14, y - 84, x + 10, y - 104, x + 4, y - 92, x, y - 108, x - 4, y - 92, x - 10, y - 104], C.LIGHTRED);
+                bar(x - 16, y - 50, x + 16, y - 44, C.YELLOW);
+            } else {
+                poly([x - 16, y - 66, x + 16, y - 66, x + 13, y - 90, x - 13, y - 90], C.GREEN);
+                poly([x - 12, y - 86, x - 22, y - 104, x - 8, y - 90], C.BROWN);
+                poly([x + 12, y - 86, x + 22, y - 104, x + 8, y - 90], C.BROWN);
+            }
+            ellipse(x - 5, y - 78, 3, 3, C.WHITE);
+            ellipse(x + 5, y - 78, 3, 3, C.WHITE);
+            ellipse(x - 5, y - 78, 1, 1, profType === 2 ? C.RED : C.BLACK);
+            ellipse(x + 5, y - 78, 1, 1, profType === 2 ? C.RED : C.BLACK);
+            line(x - 16, y - 56, x - 34, y - 68, robeCol, 4);
+            line(x + 16, y - 56, x + 34, y - 68, robeCol, 4);
+            ellipse(x - 38, y - 72, 11 + pulse, 11 + pulse, null, C.YELLOW);
+            ellipse(x + 38, y - 72, 11 + pulse, 11 + pulse, null, C.YELLOW);
+            ellipse(x - 38, y - 72, 9, 9, boltCol);
+            ellipse(x + 38, y - 72, 9, 9, boltCol);
+            text("2", x - 41, y - 77, C.BLACK, 11);
+            text("2", x + 35, y - 77, C.BLACK, 11);
+            const warnText = profType === 0 ? "ЗАМОРОЖУ!" : (profType === 1 ? "СПАЛЮ!" : "ПРОКЛЯНУ!");
+            const hitText = profType === 0 ? "ЛЁД!" : (profType === 1 ? "ОГОНЬ!" : "ХАОС!");
+            if (attackTimer > 20) {
+                const r = 22 - Math.floor((attackTimer - 20) / 2);
+                ellipse(targetX, 425, r, r, null, boltCol);
+                line(targetX - 26, 425, targetX + 26, 425, boltCol);
+                line(targetX, 399, targetX, 451, boltCol);
+                text(warnText, targetX, 382, boltCol, 11, "center");
+            } else if (attackTimer > 0) {
+                line(x, y - 75, (x + targetX) / 2 + 12, 260, boltCol, 3);
+                line((x + targetX) / 2 + 12, 260, targetX, 430, boltCol, 3);
+                ellipse(targetX, 430, 18, 12, C.YELLOW);
+                text(hitText, targetX, 410, C.RED, 12, "center");
+            }
+        }
+        function drawPlayerWithCart(x, y, dir, tick, flashTimer, flashText, isMoving, cartLoad, coffeeBoost, dashTimer, hasGodMode, hasShield, hasMagnet, freezeTimer, confuseTimer, playerName) {
+            const step = (isMoving && (Math.floor(tick / 3) % 2 === 0)) ? 4 : (isMoving ? -4 : 0);
+            if (hasGodMode || hasShield) {
+                ellipse(x, y - 42, 46, 46, null, hasGodMode ? (Math.floor(tick / 3) % 2 === 0 ? C.YELLOW : C.LIGHTMAGENTA) : C.LIGHTCYAN);
+            }
+            if (hasMagnet) {
+                ellipse(x + 38 * dir, y - 24, 34 + (tick % 8), 34 + (tick % 8), null, C.MAGENTA);
+            }
+            if (dashTimer > 0) {
+                line(x - 25 * dir, y - 45, x - 55 * dir, y - 45, C.LIGHTCYAN);
+                line(x - 20 * dir, y - 25, x - 48 * dir, y - 25, C.LIGHTCYAN);
+            }
+            line(x - 5, y - 22, x - 5 - step, y - 2, C.BLACK, 3);
+            line(x + 5, y - 22, x + 5 + step, y - 2, C.BLACK, 3);
+            if (freezeTimer > 0) {
+                bar(x - 14, y - 24, x + 14, y, C.LIGHTCYAN);
+            }
+            bar(x - 10, y - 34, x + 10, y - 21, C.BLUE);
+            const shirtCol = hasGodMode ? C.LIGHTMAGENTA : (coffeeBoost > 0 ? C.YELLOW : C.LIGHTGREEN);
+            bar(x - 11, y - 54, x + 11, y - 34, shirtCol);
+            ellipse(x, y - 64, 9, 9, C.LIGHTRED);
+            ellipse(x + 3 * dir, y - 66, 2, 2, C.BLACK);
+            line(x, y - 61, x + 5 * dir, y - 61, C.BLACK);
+            poly([x - 10, y - 70, x + 10, y - 70, x - 4 * dir, y - 84], C.RED);
+            bar(x - 11, y - 73, x + 11, y - 69, C.WHITE);
+            ellipse(x - 5 * dir, y - 84, 3, 3, C.WHITE);
+            const halfW = Math.max(22, playerName.length * 4 + 8);
+            bar(x - halfW, y - 104, x + halfW, y - 89, hasGodMode ? C.MAGENTA : C.BLUE, C.YELLOW);
+            text(playerName, x, y - 101, C.WHITE, 11, "center");
+            if (confuseTimer > 0) {
+                text("?!", x, y - 118, C.LIGHTGREEN, 12, "center");
+            }
+            const cx = x + 38 * dir;
+            line(x + 8 * dir, y - 46, cx - 22 * dir, y - 32, C.LIGHTRED, 3);
+            const layers = Math.min(10, cartLoad);
+            for (let k = 0; k < layers; k++) {
+                const py = y - 36 - k * 5;
+                const px = cx - 18 + (k % 3) * 4;
+                bar(px, py - 6, px + 26, py, C.RED, C.YELLOW);
+            }
+            poly([cx - 28, y - 32, cx + 28, y - 32, cx + 22, y - 10, cx - 22, y - 10], C.DARKGRAY, C.LIGHTGRAY);
+            if (cartLoad > 0) {
+                text(String(cartLoad), cx, y - 27, C.YELLOW, 12, "center");
+            }
+            ellipse(cx - 14, y - 6, 6, 6, C.BLACK);
+            ellipse(cx + 14, y - 6, 6, 6, C.BLACK);
+            const wheelCol = (coffeeBoost > 0 || hasGodMode) ? C.LIGHTRED : C.YELLOW;
+            ellipse(cx - 14, y - 6, 2, 2, wheelCol);
+            ellipse(cx + 14, y - 6, 2, 2, wheelCol);
+            if (flashTimer > 0) {
+                text(flashText, cx, y - 80 - layers * 4, C.YELLOW, 12, "center");
+            }
+        }
+        function drawBadge(x, y, label, w, bgCol) {
+            bar(x, y, x + w, y + 15, bgCol, C.YELLOW);
+            text(label, x + w / 2, y + 2, C.WHITE, 11, "center");
+        }
+        function drawFlyingPaper(x, y) {
+            poly([x, y, x + 16, y - 4, x + 20, y + 12, x + 4, y + 16], C.WHITE);
+            line(x + 3, y + 3, x + 14, y, C.BLUE);
+            line(x + 4, y + 7, x + 15, y + 4, C.BLUE);
+            text("2", x + 7, y + 5, C.RED, 10);
+        }
+        function drawCoffeeCupBonus(x, y) {
+            bar(x, y, x + 16, y + 16, C.WHITE, C.YELLOW);
+            bar(x + 2, y + 2, x + 14, y + 6, C.BROWN);
+        }
+        function drawCoinBonus(x, y) {
+            ellipse(x + 8, y + 8, 8, 8, C.YELLOW, C.RED);
+            text("P", x + 8, y + 3, C.RED, 11, "center");
+        }
+        let state = {
+            variant: profile.variant,
+            tick: 0,
+            denisX: 300,
+            denisDir: 1,
+            isMoving: 0,
+            flashTimer: 0,
+            flashText: "+1 ДОЛГ!",
+            score: 0,
+            maxLives: 5,
+            lives: 5,
+            cartLoad: 0,
+            coffeeBoost: 0,
+            dashTimer: 0,
+            dashCooldown: 0,
+            attackTimer: 0,
+            targetX: 300,
+            soundOn: profile.soundOn,
+            gameState: 0,
+            difficulty: 2,
+            magnetBuff: 0,
+            shieldBuff: 0,
+            x5Buff: 0,
+            freezeTimer: 0,
+            fireRainTimer: 0,
+            confuseTimer: 0,
+            settingsOpen: 0,
+            settingsCursor: 0,
+            speedLevel: profile.speedLevel,
+            profType: profile.profType,
+            playerName: profile.name,
+            presetIdx: Math.max(0, PRESET_NAMES.indexOf(profile.name)),
+            nameInputMode: 0,
+            nameBuffer: "",
+            cheatMode: 0,
+            cheatInputMode: 0,
+            cheatBuffer: "",
+            cheatError: 0,
+            resetDone: 0,
+            leaderboardOpen: 0,
+            leaderboardTab: 2
+        };
+        const COUNT = 54;
+        const items = [];
+        for (let i = 0; i < COUNT; i++) {
+            items.push({
+                x: Math.floor(Math.random() * 520) + 30,
+                y: Math.floor(Math.random() * 430) + 20,
+                type: 0
+            });
+        }
+        function spawnTypeByDiff(i, diff) {
+            if (i === 17) return 8;
+            if (i === 33) return 9;
+            if (i === 49) return 10;
+            if (diff === 0) {
+                if (i % 12 === 0) return 5;
+                if (i % 15 === 0) return 6;
+                if (i % 18 === 0) return 7;
+                if (i % 11 === 0) return 1;
+                if (i % 16 === 0) return 2;
+                if (i % 19 === 0) return 3;
+                if (i % 8 === 0) return 4;
+                return 0;
+            } else if (diff === 1) {
+                if (i % 15 === 0) return 5;
+                if (i % 19 === 0) return 6;
+                if (i % 23 === 0) return 7;
+                if (i % 9 === 0) return 1;
+                if (i % 13 === 0) return 2;
+                if (i % 15 === 0) return 3;
+                if (i % 7 === 0) return 4;
+                return 0;
+            } else if (diff === 2) {
+                if (i % 19 === 0) return 5;
+                if (i % 23 === 0) return 6;
+                if (i % 29 === 0) return 7;
+                if (i % 7 === 0) return 1;
+                if (i % 11 === 0) return 2;
+                if (i % 13 === 0) return 3;
+                if (i % 6 === 0) return 4;
+                return 0;
+            } else {
+                if (i % 27 === 0) return 5;
+                if (i % 31 === 0) return 6;
+                if (i % 37 === 0) return 7;
+                if (i % 5 === 0) return 1;
+                if (i % 8 === 0) return 2;
+                if (i % 9 === 0) return 3;
+                if (i % 6 === 0) return 4;
+                return 0;
+            }
+        }
+        function resetRound() {
+            state.maxLives = state.difficulty === 0 ? 9 : (state.difficulty === 1 ? 7 : (state.difficulty === 2 ? 5 : 3));
+            state.lives = state.maxLives;
+            state.score = 0;
+            state.cartLoad = 0;
+            state.coffeeBoost = 0;
+            state.dashTimer = 0;
+            state.attackTimer = 0;
+            state.magnetBuff = 0;
+            state.shieldBuff = 0;
+            state.x5Buff = 0;
+            state.freezeTimer = 0;
+            state.fireRainTimer = 0;
+            state.confuseTimer = 0;
+            state.denisX = 300;
+            state.denisDir = 1;
+            for (let i = 0; i < COUNT; i++) {
+                items[i].x = Math.floor(Math.random() * 520) + 30;
+                items[i].y = -Math.floor(Math.random() * 420) + 20;
+                items[i].type = spawnTypeByDiff(i, state.difficulty);
+            }
+        }
+        const keysDown = {};
+        window.addEventListener("paste", function (e) {
+            if (state.cheatInputMode) {
+                const pasted = (e.clipboardData || window.clipboardData).getData("text");
+                if (pasted) {
+                    state.cheatBuffer = (state.cheatBuffer + pasted.replace(/[^\x20-\x7E]/g, "")).slice(0, 100);
+                    state.cheatError = 0;
+                    playTone(850, 20, state.soundOn);
+                }
+            }
+        });
+        window.addEventListener("keydown", function (e) {
+            if (e.code === "ArrowUp" || e.code === "ArrowDown" || e.code === "ArrowLeft" || e.code === "ArrowRight" || e.code === "Space") {
+                e.preventDefault();
+            }
+            if (state.nameInputMode) {
+                if (e.key === "Escape") {
+                    state.nameInputMode = 0;
+                } else if (e.key === "Enter") {
+                    if (state.nameBuffer.trim().length > 0) {
+                        state.playerName = state.nameBuffer.trim().slice(0, 12);
+                        profile.name = state.playerName;
+                        saveProfile();
+                    }
+                    state.nameInputMode = 0;
+                    playTone(1000, 40, state.soundOn);
+                } else if (e.key === "Backspace") {
+                    state.nameBuffer = state.nameBuffer.slice(0, -1);
+                } else if (e.key.length === 1 && state.nameBuffer.length < 12) {
+                    state.nameBuffer += e.key;
+                }
+                return;
+            }
+            if (state.cheatInputMode) {
+                if (e.key === "Escape") {
+                    state.cheatInputMode = 0;
+                    state.cheatError = 0;
+                } else if (e.key === "Enter") {
+                    if (state.cheatBuffer === SECRET_CODE) {
+                        state.cheatMode = 1;
+                        state.cheatInputMode = 0;
+                        state.cheatError = 0;
+                        playTone(1200, 60, state.soundOn);
+                    } else {
+                        state.cheatError = 1;
+                        state.cheatBuffer = "";
+                        playTone(250, 80, state.soundOn);
+                    }
+                } else if (e.key === "Backspace") {
+                    state.cheatBuffer = state.cheatBuffer.slice(0, -1);
+                    state.cheatError = 0;
+                } else if (!e.ctrlKey && !e.metaKey && e.key.length === 1 && state.cheatBuffer.length < 100) {
+                    state.cheatBuffer += e.key;
+                    state.cheatError = 0;
+                }
+                return;
+            }
+            keysDown[e.code] = true;
+            if (e.code === "Digit0" || e.code === "Numpad0") {
+                state.settingsOpen = state.settingsOpen ? 0 : 1;
+                if (state.settingsOpen) state.leaderboardOpen = 0;
+                state.resetDone = 0;
+                playTone(800, 25, state.soundOn);
+                return;
+            }
+            if (e.code === "KeyL" && !state.settingsOpen && (state.gameState === 0 || state.gameState === 2)) {
+                state.leaderboardOpen = state.leaderboardOpen ? 0 : 1;
+                if (state.leaderboardOpen) {
+                    state.leaderboardTab = state.difficulty;
+                    syncOnlineLeaderboard(state.leaderboardTab);
+                }
+                playTone(850, 25, state.soundOn);
+                return;
+            }
+            if (e.key === "Escape") {
+                if (state.settingsOpen) {
+                    state.settingsOpen = 0;
+                    state.resetDone = 0;
+                    playTone(600, 25, state.soundOn);
+                } else if (state.leaderboardOpen) {
+                    state.leaderboardOpen = 0;
+                    playTone(600, 25, state.soundOn);
+                }
+                return;
+            }
+            if (state.leaderboardOpen) {
+                if (e.code === "ArrowLeft" || e.code === "KeyA") {
+                    state.leaderboardTab = (state.leaderboardTab + 3) % 4;
+                    syncOnlineLeaderboard(state.leaderboardTab);
+                    playTone(650, 20, state.soundOn);
+                } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+                    state.leaderboardTab = (state.leaderboardTab + 1) % 4;
+                    syncOnlineLeaderboard(state.leaderboardTab);
+                    playTone(650, 20, state.soundOn);
+                } else if (e.code === "Digit1" || e.code === "Numpad1") {
+                    state.leaderboardTab = 0;
+                    syncOnlineLeaderboard(0);
+                } else if (e.code === "Digit2" || e.code === "Numpad2") {
+                    state.leaderboardTab = 1;
+                    syncOnlineLeaderboard(1);
+                } else if (e.code === "Digit3" || e.code === "Numpad3") {
+                    state.leaderboardTab = 2;
+                    syncOnlineLeaderboard(2);
+                } else if (e.code === "Digit4" || e.code === "Numpad4") {
+                    state.leaderboardTab = 3;
+                    syncOnlineLeaderboard(3);
+                }
+                return;
+            }
+            if (state.settingsOpen) {
+                if (e.code === "ArrowUp" || e.code === "KeyW") {
+                    state.settingsCursor = (state.settingsCursor + 6) % 7;
+                    playTone(650, 20, state.soundOn);
+                } else if (e.code === "ArrowDown" || e.code === "KeyS") {
+                    state.settingsCursor = (state.settingsCursor + 1) % 7;
+                    playTone(650, 20, state.soundOn);
+                } else if (e.code === "ArrowRight" || e.code === "KeyD" || e.code === "ArrowLeft" || e.code === "KeyA" || e.key === "Enter") {
+                    const dir = (e.code === "ArrowLeft" || e.code === "KeyA") ? -1 : 1;
+                    const isEnter = e.key === "Enter";
+                    if (state.settingsCursor === 0) {
+                        if (isEnter) {
+                            state.nameInputMode = 1;
+                            state.nameBuffer = "";
+                            playTone(900, 25, state.soundOn);
+                        } else {
+                            state.presetIdx = (state.presetIdx + 9 + dir) % 9;
+                            state.playerName = PRESET_NAMES[state.presetIdx];
+                            profile.name = state.playerName;
+                            saveProfile();
+                            playTone(750, 20, state.soundOn);
+                        }
+                    } else if (state.settingsCursor === 1) {
+                        state.soundOn = state.soundOn ? 0 : 1;
+                        profile.soundOn = state.soundOn;
+                        saveProfile();
+                        playTone(850, 25, state.soundOn);
+                    } else if (state.settingsCursor === 2) {
+                        state.variant = (state.variant + 20 + dir) % 20;
+                        profile.variant = state.variant;
+                        saveProfile();
+                        playTone(750, 20, state.soundOn);
+                    } else if (state.settingsCursor === 3) {
+                        state.speedLevel = (state.speedLevel + 3 + dir) % 3;
+                        profile.speedLevel = state.speedLevel;
+                        saveProfile();
+                        playTone(750, 20, state.soundOn);
+                    } else if (state.settingsCursor === 4) {
+                        state.profType = (state.profType + 3 + dir) % 3;
+                        profile.profType = state.profType;
+                        saveProfile();
+                        playTone(750, 20, state.soundOn);
+                    } else if (state.settingsCursor === 5) {
+                        if (state.cheatMode) {
+                            state.cheatMode = 0;
+                            playTone(500, 30, state.soundOn);
+                        } else {
+                            state.cheatInputMode = 1;
+                            state.cheatBuffer = "";
+                            state.cheatError = 0;
+                            playTone(900, 25, state.soundOn);
+                        }
+                    } else if (state.settingsCursor === 6) {
+                        for (let c = 0; c < 4; c++) {
+                            for (let r = 0; r < 5; r++) {
+                                board[c][r] = { name: "---", score: 0 };
+                            }
+                        }
+                        saveLocalBoard();
+                        state.resetDone = 1;
+                        playTone(500, 45, state.soundOn);
+                    }
+                }
+                return;
+            }
+            if (state.gameState === 0) {
+                if (e.code === "ArrowUp" || e.code === "KeyW") {
+                    state.difficulty = (state.difficulty + 3) % 4;
+                    playTone(650, 20, state.soundOn);
+                } else if (e.code === "ArrowDown" || e.code === "KeyS") {
+                    state.difficulty = (state.difficulty + 1) % 4;
+                    playTone(650, 20, state.soundOn);
+                } else if (e.code === "Digit1" || e.code === "Numpad1") {
+                    state.difficulty = 0;
+                    resetRound();
+                    state.gameState = 1;
+                    playTone(950, 45, state.soundOn);
+                } else if (e.code === "Digit2" || e.code === "Numpad2") {
+                    state.difficulty = 1;
+                    resetRound();
+                    state.gameState = 1;
+                    playTone(950, 45, state.soundOn);
+                } else if (e.code === "Digit3" || e.code === "Numpad3") {
+                    state.difficulty = 2;
+                    resetRound();
+                    state.gameState = 1;
+                    playTone(950, 45, state.soundOn);
+                } else if (e.code === "Digit4" || e.code === "Numpad4") {
+                    state.difficulty = 3;
+                    resetRound();
+                    state.gameState = 1;
+                    playTone(950, 45, state.soundOn);
+                } else if (e.key === "Enter") {
+                    resetRound();
+                    state.gameState = 1;
+                    playTone(950, 45, state.soundOn);
+                }
+            } else if (state.gameState === 2) {
+                if (e.key === "Enter") {
+                    resetRound();
+                    state.gameState = 1;
+                    playTone(950, 45, state.soundOn);
+                } else if (e.key === "Backspace") {
+                    state.gameState = 0;
+                    playTone(650, 30, state.soundOn);
+                }
+            }
+        });
+        window.addEventListener("keyup", function (e) {
+            keysDown[e.code] = false;
+        });
+        function update() {
+            if (state.settingsOpen || state.leaderboardOpen) return;
+            let isMoving = 0;
+            if (state.gameState === 1) {
+                const baseDenisSpeed = 8 + state.speedLevel * 3;
+                let moveSpeed = (state.coffeeBoost > 0 || state.cheatMode) ? (baseDenisSpeed + 6) : baseDenisSpeed;
+                if (state.freezeTimer > 0) moveSpeed = 3;
+                if (state.dashTimer > 0 && state.freezeTimer === 0) moveSpeed = 24;
+                let goLeft = keysDown["KeyA"] || keysDown["ArrowLeft"];
+                let goRight = keysDown["KeyD"] || keysDown["ArrowRight"];
+                if (state.confuseTimer > 0) {
+                    const tmp = goLeft;
+                    goLeft = goRight;
+                    goRight = tmp;
+                }
+                if (goLeft) {
+                    state.denisX -= moveSpeed;
+                    state.denisDir = -1;
+                    isMoving = 1;
+                }
+                if (goRight) {
+                    state.denisX += moveSpeed;
+                    state.denisDir = 1;
+                    isMoving = 1;
+                }
+                if ((keysDown["ShiftLeft"] || keysDown["ShiftRight"] || keysDown["KeyW"]) && state.dashCooldown === 0 && state.freezeTimer === 0) {
+                    state.dashTimer = 5;
+                    state.dashCooldown = state.cheatMode ? 8 : 25;
+                    playTone(900, 25, state.soundOn);
+                }
+                if (state.cartLoad >= 8 && state.denisX >= 490 && (keysDown["KeyS"] || keysDown["Space"])) {
+                    let mult = state.difficulty === 3 ? 4 : 2;
+                    if (state.cheatMode || state.x5Buff > 0) mult *= 5;
+                    const bonus = state.cartLoad * mult;
+                    state.score += bonus;
+                    state.cartLoad = 0;
+                    state.flashText = "СДАНО! +" + bonus;
+                    state.flashTimer = 20;
+                    playTone(1100, 50, state.soundOn);
+                }
+            }
+            if (state.denisX < 75) state.denisX = 75;
+            if (state.denisX > 555) state.denisX = 555;
+            if (state.flashTimer > 0) state.flashTimer--;
+            if (state.coffeeBoost > 0) state.coffeeBoost--;
+            if (state.dashTimer > 0) state.dashTimer--;
+            if (state.dashCooldown > 0) state.dashCooldown--;
+            if (state.magnetBuff > 0) state.magnetBuff--;
+            if (state.shieldBuff > 0) state.shieldBuff--;
+            if (state.x5Buff > 0) state.x5Buff--;
+            if (state.freezeTimer > 0) state.freezeTimer--;
+            if (state.fireRainTimer > 0) state.fireRainTimer--;
+            if (state.confuseTimer > 0) state.confuseTimer--;
+            if (state.gameState === 0) {
+                for (let i = 0; i < COUNT; i++) {
+                    items[i].y += 2;
+                    if (items[i].y > 455) {
+                        items[i].y = 20;
+                        items[i].x = Math.floor(Math.random() * 520) + 30;
+                    }
+                }
+            } else if (state.gameState === 1) {
+                const attackInterval = state.difficulty === 0 ? 380 : (state.difficulty === 1 ? 300 : (state.difficulty === 2 ? 230 : 150));
+                if (state.tick > 100 && state.tick % attackInterval === 0 && state.attackTimer === 0) {
+                    state.attackTimer = 55;
+                    state.targetX = state.denisX;
+                }
+                if (state.attackTimer > 0) {
+                    state.attackTimer--;
+                    if (state.attackTimer === 15) {
+                        playTone(300, 60, state.soundOn);
+                        if (state.profType === 1) state.fireRainTimer = 120;
+                        if (!state.cheatMode && state.shieldBuff === 0 && Math.abs(state.denisX - state.targetX) < 35) {
+                            state.lives--;
+                            if (state.profType === 0) {
+                                state.freezeTimer = 50;
+                                state.flashText = "ЗАМОРОЗКА! -1";
+                            } else if (state.profType === 1) {
+                                state.cartLoad = Math.max(0, state.cartLoad - 3);
+                                state.flashText = "СГОРЕЛИ ДОЛГИ!";
+                            } else {
+                                state.confuseTimer = 110;
+                                state.flashText = "ХАОС УПРАВЛ.!";
+                            }
+                            state.flashTimer = 22;
+                            if (state.lives <= 0) {
+                                state.lives = 0;
+                                state.gameState = 2;
+                                submitScore(state.difficulty, state.playerName, state.score);
+                                playTone(200, 180, state.soundOn);
+                            }
+                        }
+                    }
+                }
+                const cartX = state.denisX + 38 * state.denisDir;
+                const baseSpeed = state.difficulty === 0 ? 2 : (state.difficulty === 1 ? 2 : (state.difficulty === 2 ? 3 : 4));
+                const maxSpeed = state.difficulty === 0 ? 4 : (state.difficulty === 1 ? 5 : (state.difficulty === 2 ? 6 : 8));
+                let speed = Math.min(maxSpeed, baseSpeed + Math.floor(state.score / 18));
+                if (state.fireRainTimer > 0) speed += 2;
+                let scoreMult = state.difficulty === 3 ? 2 : 1;
+                if (state.cheatMode || state.x5Buff > 0) scoreMult *= 5;
+                const activeMagnet = state.cheatMode || state.magnetBuff > 0;
+                const activeShield = state.cheatMode || state.shieldBuff > 0;
+                for (let i = 0; i < COUNT; i++) {
+                    const it = items[i];
+                    it.y += it.type === 0 ? 2 : speed;
+                    if (it.type === 4) {
+                        it.x += Math.floor(state.tick / 6) % 2 === 0 ? 1 : -1;
+                    }
+                    if (activeMagnet && it.type >= 1 && it.type <= 10 && it.y > 230) {
+                        if (it.x < cartX) it.x += 6;
+                        else if (it.x > cartX) it.x -= 6;
+                    }
+                    if (it.type >= 1 && it.type <= 10) {
+                        if (it.y >= 400 && it.y <= 448 && Math.abs(it.x - cartX) < 40) {
+                            if (it.type >= 1 && it.type <= 4) {
+                                const pts = 1 * scoreMult;
+                                state.score += pts;
+                                state.cartLoad++;
+                                state.flashText = "+" + pts + " ДОЛГ!";
+                                state.flashTimer = 14;
+                                playTone(700, 20, state.soundOn);
+                            } else if (it.type === 5) {
+                                const pts = 5 * scoreMult;
+                                state.score += pts;
+                                state.cartLoad = Math.max(0, state.cartLoad - 2);
+                                state.flashText = "АВТОМАТ! +" + pts;
+                                state.flashTimer = 18;
+                                playTone(1000, 35, state.soundOn);
+                            } else if (it.type === 6) {
+                                if (state.coffeeBoost === 0) {
+                                    state.coffeeBoost = 180;
+                                    state.flashText = "КОФЕ 6 СЕК!";
+                                } else {
+                                    const pts = 2 * scoreMult;
+                                    state.score += pts;
+                                    state.flashText = "КОФЕ ЕСТЬ! +" + pts;
+                                }
+                                state.flashTimer = 18;
+                                playTone(850, 30, state.soundOn);
+                            } else if (it.type === 7) {
+                                if (state.lives < state.maxLives) state.lives++;
+                                const pts = 3 * scoreMult;
+                                state.score += pts;
+                                state.flashText = "+1 ПОПЫТКА!";
+                                state.flashTimer = 18;
+                                playTone(1200, 35, state.soundOn);
+                            } else if (it.type === 8) {
+                                if (state.magnetBuff === 0) {
+                                    state.magnetBuff = 180;
+                                    state.flashText = "МАГНИТ 6 СЕК!";
+                                } else {
+                                    const pts = 3 * scoreMult;
+                                    state.score += pts;
+                                    state.flashText = "МАГНИТ ЕСТЬ! +" + pts;
+                                }
+                                state.flashTimer = 20;
+                                playTone(1150, 40, state.soundOn);
+                            } else if (it.type === 9) {
+                                if (state.shieldBuff === 0) {
+                                    state.shieldBuff = 180;
+                                    state.flashText = "ЩИТ 6 СЕК!";
+                                } else {
+                                    const pts = 3 * scoreMult;
+                                    state.score += pts;
+                                    state.flashText = "ЩИТ ЕСТЬ! +" + pts;
+                                }
+                                state.flashTimer = 20;
+                                playTone(1050, 40, state.soundOn);
+                            } else if (it.type === 10) {
+                                if (state.x5Buff === 0) {
+                                    state.x5Buff = 180;
+                                    state.flashText = "x5 НА 6 СЕК!";
+                                } else {
+                                    const pts = 5 * scoreMult;
+                                    state.score += pts;
+                                    state.flashText = "x5 ЕСТЬ! +" + pts;
+                                }
+                                state.flashTimer = 20;
+                                playTone(1300, 45, state.soundOn);
+                            }
+                            it.y = 20;
+                            it.x = Math.floor(Math.random() * 520) + 30;
+                        } else if (it.y > 455) {
+                            if (!activeShield && it.type >= 1 && it.type <= 3) {
+                                state.lives--;
+                                playTone(250, 45, state.soundOn);
+                                if (state.lives <= 0) {
+                                    state.lives = 0;
+                                    state.gameState = 2;
+                                    submitScore(state.difficulty, state.playerName, state.score);
+                                    playTone(180, 200, state.soundOn);
+                                }
+                            }
+                            it.y = 20;
+                            it.x = Math.floor(Math.random() * 520) + 30;
+                        }
+                    } else if (it.y > 455) {
+                        it.y = 20;
+                        it.x = Math.floor(Math.random() * 520) + 30;
+                    }
+                }
+            }
+            state.isMoving = isMoving;
+        }
+        function render() {
+            const skyColors = [C.BLUE, C.DARKGRAY, C.CYAN, C.MAGENTA, C.LIGHTBLUE];
+            const frameColors = [C.RED, C.YELLOW, C.GREEN, C.WHITE];
+            const finnColors = [C.LIGHTBLUE, C.CYAN, C.BLUE];
+            const jakeColors = [C.YELLOW, C.LIGHTRED, C.BROWN];
+            const sky = state.fireRainTimer > 0 ? C.RED : skyColors[state.variant % 5];
+            const frame = frameColors[state.variant % 4];
+            const finnCol = finnColors[state.variant % 3];
+            const jakeCol = jakeColors[state.variant % 3];
+            bar(0, 0, 640, 480, sky);
+            const iceCol = (sky === C.BLUE || sky === C.DARKGRAY || sky === C.RED) ? C.LIGHTCYAN : C.LIGHTBLUE;
+            if (state.variant % 2 === 0) {
+                drawIceKingdom(125, 420, iceCol);
+            } else {
+                drawIceKingdom(515, 420, iceCol);
+            }
+            ellipse(130, 125, 42, 15, C.WHITE);
+            ellipse(165, 120, 32, 12, C.WHITE);
+            ellipse(505, 118, 46, 16, C.WHITE);
+            ellipse(470, 124, 30, 11, C.WHITE);
+            const hillCol = state.variant % 3 === 1 ? C.LIGHTGREEN : C.WHITE;
+            ellipse(170, 462, 260, 62, hillCol);
+            ellipse(470, 462, 260, 62, hillCol);
+            const layout = state.variant % 4;
+            if (layout === 0) {
+                drawBMO(85, 415, state.tick);
+                drawFinnStudent(195, 415, finnCol, state.tick);
+                drawJakeCoffee(290, 415, jakeCol, state.tick);
+                drawProfessor(460, 415, state.profType, state.tick, state.attackTimer, state.targetX);
+            } else if (layout === 1) {
+                drawProfessor(110, 415, state.profType, state.tick, state.attackTimer, state.targetX);
+                drawJakeCoffee(285, 415, jakeCol, state.tick);
+                drawFinnStudent(385, 415, finnCol, state.tick);
+                drawBMO(485, 415, state.tick);
+            } else if (layout === 2) {
+                drawFinnStudent(110, 415, finnCol, state.tick);
+                drawBMO(200, 415, state.tick);
+                drawProfessor(345, 415, state.profType, state.tick, state.attackTimer,
+                    state.targetX);
+                drawJakeCoffee(475, 415, jakeCol, state.tick);
+            } else {
+                drawJakeCoffee(105, 415, jakeCol, state.tick);
+                drawFinnStudent(205, 415, finnCol, state.tick);
+                drawProfessor(375, 415, state.profType, state.tick, state.attackTimer, state.targetX);
+                drawBMO(485, 415, state.tick);
+            }
+            if (state.gameState !== 0 && state.cartLoad >= 8) {
+                drawDekanatWindow(582, 422, state.tick);
+            }
+            for (let i = 0; i < COUNT; i++) {
+                const it = items[i];
+                if (state.gameState === 0 && it.type !== 0) continue;
+                if (it.type === 1) drawBadge(it.x, it.y, "2", 18, C.RED);
+                else if (it.type === 2) drawBadge(it.x, it.y, "НЕУД", 40, C.RED);
+                else if (it.type === 3) drawBadge(it.x, it.y, "ДОЛГ", 40, C.RED);
+                else if (it.type === 4) drawFlyingPaper(it.x, it.y);
+                else if (it.type === 5) drawBadge(it.x, it.y, "ЗАЧЁТ", 48, C.GREEN);
+                else if (it.type === 6) drawCoffeeCupBonus(it.x, it.y);
+                else if (it.type === 7) drawCoinBonus(it.x, it.y);
+                else if (it.type === 8) drawBadge(it.x, it.y, "МАГНИТ", 56, C.MAGENTA);
+                else if (it.type === 9) drawBadge(it.x, it.y, "ЩИТ", 34, C.CYAN);
+                else if (it.type === 10) drawBadge(it.x, it.y, "x5", 26, C.BROWN);
+                else ellipse(it.x, it.y, 3, 3, C.WHITE);
+            }
+            const hasMagnet = state.cheatMode || state.magnetBuff > 0;
+            const hasShield = state.cheatMode || state.shieldBuff > 0;
+            drawPlayerWithCart(state.denisX, 456, state.denisDir, state.tick, state.flashTimer, state.flashText, state.isMoving, state.cartLoad, state.coffeeBoost, state.dashTimer, state.cheatMode, hasShield, hasMagnet, state.freezeTimer, state.confuseTimer, state.playerName);
+            rect(10, 10, 630, 470, frame);
+            rect(14, 14, 626, 466, C.YELLOW);
+            drawSwordBanner(320, 44, state.variant % 2 === 0 ? "ВРЕМЯ ОТЧИСЛЕНИЙ!" : "SESSION TIME!");
+            if (state.gameState === 0) {
+                if (!state.settingsOpen && !state.leaderboardOpen) {
+                    bar(95, 102, 545, 412, C.BLUE, C.YELLOW);
+                    rect(99, 106, 541, 408, C.YELLOW);
+                    text("ВЫБЕРИТЕ КУРС", 320, 114, C.YELLOW, 18, "center");
+                    const titles = [
+                        "1 КУРС - ОЧЕНЬ ЛЁГКИЙ (9 попыток)",
+                        "2 КУРС - ЛЁГКИЙ       (7 попыток)",
+                        "3 КУРС - СРЕДНИЙ      (5 попыток)",
+                        "4 КУРС - ХАРДКОР      (3 попытки, x2)"
+                    ];
+                    const boxCols = [C.LIGHTGREEN, C.GREEN, C.CYAN, C.RED];
+                    for (let d = 0; d < 4; d++) {
+                        const by = 148 + d * 34;
+                        const rowLine = titles[d] + " | ТОП: " + board[d][0].score;
+                        if (d === state.difficulty) {
+                            bar(112, by, 528, by + 25, boxCols[d], C.YELLOW);
+                            const tc = d === 0 ? C.BLACK : C.WHITE;
+                            text(Math.floor(state.tick / 6) % 2 === 0 ? ">" : "-", 118, by + 7, tc, 12);
+                            text(rowLine, 134, by + 7, tc, 11);
+                        } else {
+                            bar(116, by + 2, 524, by + 23, C.DARKGRAY);
+                            text(rowLine, 134, by + 7, C.LIGHTGRAY, 11);
+                        }
+                    }
+                    const leaderInfo = "СТУДЕНТ: " + state.playerName + "  |  ЛИДЕР КУРСА: " + board[state.difficulty][0].name + " (" + board[state.difficulty][0].score + ")";
+                    text(leaderInfo, 320, 296, C.LIGHTCYAN, 11, "center");
+                    text("[1 - 4] ИЛИ [СТРЕЛКИ] + [ENTER] - СТАРТ", 320, 322, C.YELLOW, 12, "center");
+                    text("[L] - ТАБЛИЦА ЛИДЕРОВ (ТОП-5)", 320, 346, C.LIGHTGREEN, 12, "center");
+                    text("[0] - НАСТРОЙКИ И ВЫБОР ИМЕНИ", 320, 370, C.WHITE, 12, "center");
+                }
+            } else {
+                const courseTags = ["1 КУРС", "2 КУРС", "3 КУРС", "4 КУРС"];
+                const topScore = Math.max(state.score, board[state.difficulty][0].score);
+                bar(22, 68, 435, 86, C.BLUE, C.YELLOW);
+                text("СЧЁТ:" + state.score + "  РЕКОРД:" + topScore + "  ПОПЫТКИ:" + state.lives + "  [" + courseTags[state.difficulty] + "]", 28, 72, C.WHITE, 11);
+                bar(22, 88, 355, 104, C.DARKGRAY);
+                text("[A/D] БЕГ  [SHIFT] РЫВОК  [0] НАСТРОЙКИ", 28, 91, C.LIGHTCYAN, 11);
+                let by = 72;
+                if (state.cheatMode) { text("ЧИТ-МОД: ON!", 445, by, C.LIGHTMAGENTA, 12); by += 14; }
+                if (state.coffeeBoost > 0) { text("КОФЕ: " + Math.ceil(state.coffeeBoost / 30) + "с", 445, by, C.YELLOW, 12); by += 14; }
+                if (state.magnetBuff > 0) { text("МАГНИТ: " + Math.ceil(state.magnetBuff / 30) + "с", 445, by, C.LIGHTMAGENTA, 12); by += 14; }
+                if (state.shieldBuff > 0) { text("ЩИТ: " + Math.ceil(state.shieldBuff / 30) + "с", 445, by, C.LIGHTCYAN, 12); by += 14; }
+                if (state.x5Buff > 0) { text("x5 ОЧКИ: " + Math.ceil(state.x5Buff / 30) + "с", 445, by, C.YELLOW, 12); }
+            }
+            if (state.gameState === 2 && !state.settingsOpen && !state.leaderboardOpen) {
+                const courseTags = ["1 КУРС", "2 КУРС", "3 КУРС", "4 КУРС"];
+                bar(135, 165, 505, 342, C.RED, C.YELLOW);
+                rect(139, 169, 501, 338, C.YELLOW);
+                text("ОТЧИСЛЕН!", 320, 182, C.YELLOW, 20, "center");
+                text(state.playerName + " (" + courseTags[state.difficulty] + "): " + state.score + "  |  ТОП-1: " + board[state.difficulty][0].score, 320, 222, C.WHITE, 12, "center");
+                text("[ENTER] - ИГРАТЬ СНОВА", 320, 252, C.WHITE, 12, "center");
+                text("[L] - ТАБЛИЦА ЛИДЕРОВ", 320, 278, C.LIGHTGREEN, 12, "center");
+                text("[BACKSPACE] - ВЫБОР КУРСА", 320, 304, C.WHITE, 12, "center");
+            }
+            if (state.leaderboardOpen) {
+                bar(105, 96, 535, 424, C.BLUE, C.YELLOW);
+                rect(109, 100, 531, 420, C.YELLOW);
+                text("ТАБЛИЦА ЛИДЕРОВ", 320, 110, C.YELLOW, 18, "center");
+                const tabs = ["1 КУРС", "2 КУРС", "3 КУРС", "4 КУРС"];
+                for (let c = 0; c < 4; c++) {
+                    const tx = 128 + c * 98;
+                    if (c === state.leaderboardTab) {
+                        bar(tx, 142, tx + 88, 164, C.RED, C.YELLOW);
+                        text(tabs[c], tx + 44, 148, C.WHITE, 11, "center");
+                    } else {
+                        bar(tx, 144, tx + 88, 162, C.DARKGRAY);
+                        text(tabs[c], tx + 44, 148, C.LIGHTGRAY, 11, "center");
+                    }
+                }
+                for (let r = 0; r < 5; r++) {
+                    const ry = 180 + r * 36;
+                    const rowCol = r === 0 ? C.BROWN : (r === 1 ? C.DARKGRAY : C.BLACK);
+                    bar(128, ry, 512, ry + 28, rowCol, r === 0 ? C.YELLOW : C.LIGHTGRAY);
+                    const tc = r === 0 ? C.YELLOW : (r === 1 ? C.LIGHTCYAN : C.WHITE);
+                    text("#" + (r + 1), 142, ry + 8, tc, 12);
+                    text(board[state.leaderboardTab][r].name, 190, ry + 8, tc, 12);
+                    text(board[state.leaderboardTab][r].score + " ОЧК.", 496, ry + 8, tc, 12, "right");
+                }
+                text("[1-4] ИЛИ [A/D] - ВЫБОР КУРСА", 320, 372, C.LIGHTCYAN, 11, "center");
+                text("[L] ИЛИ [ESC] - ЗАКРЫТЬ", 320, 394, C.YELLOW, 12, "center");
+            }
+            if (state.settingsOpen) {
+                bar(95, 92, 545, 434, C.DARKGRAY, C.YELLOW);
+                rect(99, 96, 541, 430, C.YELLOW);
+                text("НАСТРОЙКИ", 320, 104, C.YELLOW, 18, "center");
+                const speedNames = ["НОРМАЛЬНАЯ", "БЫСТРАЯ", "ТУРБО"];
+                const profNames = ["ЛЕДЯНОЙ КОРОЛЬ", "ОГНЕННЫЙ ДЕКАН", "ЛИЧ (РЕКТОР)"];
+                const rows = [
+                    "ИМЯ ПЕРСОНАЖА:     < " + state.playerName + " > [ENTER]",
+                    "ЗВУК (8-БИТ):      < " + (state.soundOn ? "ВКЛ" : "ВЫКЛ") + " >",
+                    "ТЕМА ФОНА:         < " + (state.variant + 1) + " / 20 >",
+                    "СКОРОСТЬ:          < " + speedNames[state.speedLevel] + " >",
+                    "ПРЕПОДАВАТЕЛЬ:     < " + profNames[state.profType] + " >",
+                    "ЧИТ-МОД:           [ " + (state.cheatMode ? "АКТИВЕН!" : "ВВЕСТИ КОД") + " ]",
+                    state.resetDone ? "ТАБЛИЦА ЛИДЕРОВ ОЧИЩЕНА!" : "СБРОСИТЬ РЕКОРДЫ   [ENTER]"
+                ];
+                for (let r = 0; r < 7; r++) {
+                    const ry = 136 + r * 30;
+                    if (r === state.settingsCursor) {
+                        const selCol = r === 6 ? C.RED : ((r === 5 && state.cheatMode) ? C.MAGENTA : C.BLUE);
+                        bar(116, ry, 524, ry + 23, selCol, C.YELLOW);
+                        text(Math.floor(state.tick / 6) % 2 === 0 ? ">" : "-", 124, ry + 6, C.WHITE, 12);
+                        text(rows[r], 140, ry + 6, C.WHITE, 11);
+                    } else {
+                        bar(120, ry + 2, 520, ry + 21, C.BLACK);
+                        text(rows[r], 140, ry + 6, C.LIGHTGRAY, 11);
+                    }
+                }
+                if (state.nameInputMode) {
+                    bar(116, 354, 524, 398, C.BLACK, C.LIGHTGREEN);
+                    text("ВВЕДИТЕ НОВОЕ ИМЯ И НАЖМИТЕ [ENTER]:", 124, 360, C.LIGHTGREEN, 11);
+                    text(state.nameBuffer + "", 124, 379, C.YELLOW, 12);
+                } else if (state.cheatInputMode) {
+                    bar(116, 354, 524, 398, C.BLACK, C.YELLOW);
+                    text("ВВЕДИТЕ КОД ИЛИ [CTRL+V], ЗАТЕМ [ENTER]:", 124, 360, C.YELLOW, 11);
+                    const show = state.cheatBuffer.length > 44 ? state.cheatBuffer.slice(-44) : state.cheatBuffer;
+                    text(show + "", 124, 379, state.cheatError ? C.LIGHTRED : C.LIGHTGREEN, 11);
+                } else {
+                    text("[W/S] ВЫБОР   [A/D] ИЗМЕНИТЬ   [0] ЗАКРЫТЬ", 320, 360, C.LIGHTCYAN, 11, "center");
+                    text("ИГРА НА ПАУЗЕ", 320, 384, C.YELLOW, 12, "center");
+                }
+            }
+        }
+        setInterval(function () {
+            update();
+            render();
+            state.tick++;
+        }, 30);
+    </script>
+</body>
+
+</html>
