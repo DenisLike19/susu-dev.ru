@@ -276,12 +276,14 @@
 
 <body>
 
-    <header>
-        <div class="badge">SUSU-DEV.RU • 8-BIT ARCADE</div>
-        <h1>Maked by <span>DenisLikeGPT</span></h1>
-        <p>Студенческие ретро-аркады в браузере и исходники на C++ (WinBGIm / graphics.h).</p>
-    </header>
-
+    <div class="container">
+  <header>
+    <div class="badge">SUSU-DEV.RU • СТУДЕНЧЕСКИЕ ОНЛАЙН-ИГРЫ ЮУРГУ</div>
+    <h1>Онлайн игры про ЮУрГУ и студенческую сессию</h1>
+    <p class="subtitle">Бесплатные браузерные мини-игры для студентов ЮУрГУ без регистрации и скачивания. Сдавай долги в деканат, выживай на парах и качай исходники на C++.</p>
+    <div class="notice">💻 Игры рассчитаны на управление с клавиатуры (ПК / ноутбук)</div>
+  </header>
+<h2 class="section-title">Доступно сейчас (Играть онлайн)</h2>
     <main class="grid">
 
         <!-- 1. ВРЕМЯ ОТЧИСЛЕНИЙ! -->
@@ -1502,7 +1504,10 @@
             </div>
         </article>
     </main>
-
+  <section class="seo-block">
+    <h2>Браузерные онлайн игры ЮУрГУ на SUSU-DEV.RU</h2>
+    <p>Ищете, во что поиграть на скучной лекции в аудитории или в окно между парами? На сайте <strong>susu-dev.ru</strong> собраны бесплатные мини-игры для студентов ЮУрГУ, которые запускаются онлайн прямо в браузере на ПК без скачивания и регистрации. В нашем каталоге 8-бит аркад можно закрыть сессию, сдать долги в деканат и посоревноваться с одногруппниками в таблице рекордов. Все игры написаны студентами и доступны с открытым исходным кодом на C++ (WinBGIm / graphics.h) для изучения программирования.</p>
+  </section>
     <footer>
         <div>Maked by DenisLikeGPT • Размещено на GitHub Pages (susu-dev.ru)</div>
         <div id="site-uptime" style="margin-top: 8px; color: #facc15; font-family: monospace; font-size: 14px;">
@@ -1512,7 +1517,7 @@
 
     <script>
         // Дата и время запуска сайта (при желании поменяйте часы и минуты)
-        const SITE_BIRTH = new Date('2026-12-17T03:00:00+05:00');
+        const SITE_BIRTH = new Date('2026-12-10T03:00:00+05:00');
 
         function declOfNum(n, titles) {
             return titles[(n % 100 > 4 && n % 100 < 20) ? 2 : [2, 0, 1, 1, 1, 2][(n % 10 < 5) ? n % 10 : 5]];
