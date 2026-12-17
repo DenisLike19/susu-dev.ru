@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Побег от декана — Maked by DenisLikeGPT</title>
+    <title>ПОБЕГ ОТ ДЕКАНА!</title>
     <style>
         * {
             box-sizing: border-box;
@@ -13,637 +13,789 @@
         }
 
         body {
-            font-family: 'Segoe UI', Tahoma, sans-serif;
-            background: radial-gradient(circle at top, #162033 0%, #0b0e14 65%);
-            color: #f1f5f9;
-            min-height: 100vh;
+            background: #0d1117;
+            color: #ffffff;
+            font-family: 'Courier New', Courier, monospace;
             display: flex;
             flex-direction: column;
             align-items: center;
-            justify-content: center;
-            padding: 20px;
+            min-height: 100vh;
+            padding: 16px;
         }
 
-        .wrap {
-            max-width: 660px;
+        .top-bar {
             width: 100%;
-        }
-
-        .topbar {
+            max-width: 640px;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            background: #161b22;
+            border: 2px solid #f1c40f;
+            padding: 10px 14px;
             margin-bottom: 12px;
-            flex-wrap: wrap;
             gap: 10px;
+            flex-wrap: wrap;
         }
 
-        .topbar a {
-            color: #facc15;
-            text-decoration: none;
-            font-weight: 700;
-            font-size: 14px;
-            border: 1px solid #2a3447;
+        .top-bar a {
             padding: 6px 12px;
-            border-radius: 8px;
-            background: #151b26;
+            font-size: 13px;
+            font-weight: bold;
+            text-decoration: none;
+            border: 1px solid #f1c40f;
+            color: #ffffff;
         }
 
-        .topbar a:hover {
-            border-color: #facc15;
+        .btn-back {
+            background: #1f6feb;
         }
 
-        .topbar h1 {
-            font-size: 20px;
-            font-weight: 800;
+        .btn-back:hover {
+            background: #388bfd;
         }
 
-        .topbar h1 span {
-            color: #facc15;
+        .btn-dl {
+            background: #238636;
+        }
+
+        .btn-dl:hover {
+            background: #2ea043;
+        }
+
+        .title-tag {
+            color: #f1c40f;
+            font-weight: bold;
+            font-size: 14px;
         }
 
         canvas {
-            display: block;
-            width: 100%;
+            border: 3px solid #f1c40f;
+            box-shadow: 0 0 0 4px #c0392b;
+            background: #0000aa;
+            max-width: 100%;
             height: auto;
-            background: #000;
-            border: 2px solid #facc15;
-            border-radius: 12px;
-            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+            display: block;
             image-rendering: pixelated;
         }
 
         .hint {
-            margin-top: 12px;
+            margin-top: 10px;
+            color: #8b949e;
+            font-size: 12px;
             text-align: center;
-            color: #94a3b8;
-            font-size: 13px;
-            line-height: 1.6;
-        }
-
-        .hint kbd {
-            background: #1e293b;
-            border: 1px solid #475569;
-            border-radius: 4px;
-            padding: 1px 6px;
-            font-family: monospace;
-            color: #facc15;
+            max-width: 640px;
+            line-height: 1.4;
         }
     </style>
 </head>
 
 <body>
-    <div class="wrap">
-        <div class="topbar">
-            <a href="index.html">← Каталог</a>
-            <h1>Побег от <span>декана</span></h1>
-        </div>
-        <canvas id="game" width="640" height="480"></canvas>
-        <div class="hint">
-            <div><kbd>Пробел</kbd>/<kbd>↑</kbd>/<kbd>W</kbd> — прыжок (двойной) &nbsp;|&nbsp; <kbd>↓</kbd>/<kbd>S</kbd>
-                — подкат</div>
-            <div><kbd>W</kbd>/<kbd>S</kbd> в меню — выбор сложности &nbsp;|&nbsp; <kbd>Enter</kbd> — старт &nbsp;|&nbsp;
-                <kbd>M</kbd> — звук
-            </div>
-        </div>
+
+    <div class="top-bar">
+        <a class="btn-back" href="index.html">← В каталог</a>
+        <span class="title-tag">Maked by DenisLikeGPT</span>
+        <a class="btn-dl" href="dean_escape.cpp" download="dean_escape.cpp">Скачать .cpp</a>
     </div>
 
+    <canvas id="game" width="640" height="480"></canvas>
+    <div class="hint">Управление: [W/S] — выбор сложности в меню | [Space/↑/W] — прыжок (двойной) | [↓/S] — подкат
+        | [Enter] — старт/рестарт | [L] — лидеры | [M] — звук</div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
-        (() => {
-            const canvas = document.getElementById('game');
-            const ctx = canvas.getContext('2d');
-            const W = canvas.width, H = canvas.height;
+        const SUPABASE_URL = "https://ogafadggumftzmpkfteh.supabase.co";
+        const SUPABASE_KEY = "sb_publishable_WYAcDw0dbkYAESWq61ZHSg_7UyC8wju";
 
-            const GROUND_Y = 380;
-            const MAX_ENT = 16;
+        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-            // --- Состояние ---
-            let entities = [];
-            for (let i = 0; i < MAX_ENT; i++) entities.push({active: 0});
+        let currentUserId = null;
+        let cloudReady = false;
 
-            let gameState = 0;      // 0 меню, 1 игра, 2 пойман
-            let difficulty = 1;
-            let soundOn = true;
-            let tick = 0;
+        const canvas = document.getElementById("game");
+        const ctx = canvas.getContext("2d");
 
-            let score = 0;
-            let bestScore = loadBest();
-            let speed = 6.0;
-            let deanDist = 110.0;
+        const C = {
+            BLACK: "#000000", BLUE: "#0000aa", GREEN: "#00aa00", CYAN: "#00aaaa",
+            RED: "#aa0000", MAGENTA: "#aa00aa", BROWN: "#aa5500", LIGHTGRAY: "#aaaaaa",
+            DARKGRAY: "#555555", LIGHTBLUE: "#5555ff", LIGHTGREEN: "#55ff55",
+            LIGHTCYAN: "#55ffff", LIGHTRED: "#ff5555", LIGHTMAGENTA: "#ff55ff",
+            YELLOW: "#ffff55", WHITE: "#ffffff"
+        };
 
-            const PLAYER_X = 165;
-            let playerY = GROUND_Y;
-            let playerVy = 0;
-            let playerH = 56;
-            let jumps = 0;
-            let shieldTimer = 0;
-            let coffeeTimer = 0;
-            let flashTimer = 0;
-            let flashText = '';
-            let nextSpawn = 45;
+        // --- Звук ---
+        let audioCtx = null;
+        function playTone(freq, dur, soundOn) {
+            if (!soundOn) return;
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === "suspended") audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = "square";
+                osc.frequency.value = freq;
+                gain.gain.value = 0.04;
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                setTimeout(function () {osc.stop();}, dur);
+            } catch (e) { }
+        }
 
-            const courseNames = [
-                '1 КУРС - ЛЁГКИЙ  (x1.0)',
-                '2 КУРС - НОРМА   (x1.5)',
-                '3 КУРС - СЛОЖНО  (x2.0)',
-                '4 КУРС - ХАРДКОР (x3.0)'
-            ];
-            const baseSpeeds = [5.5, 6.8, 8.2, 9.8];
-            const mults = [1.0, 1.5, 2.0, 3.0];
+        // --- Лидерборд (4 курса, топ-5) ---
+        let board = [];
+        for (let c = 0; c < 4; c++) {
+            board.push([]);
+            for (let r = 0; r < 5; r++) board[c].push({name: "---", score: 0});
+        }
 
-            // --- Рекорд в localStorage ---
-            function loadBest() {
-                try {return parseInt(localStorage.getItem('dean_record') || '0', 10) || 0;}
-                catch (e) {return 0;}
+        function loadLocalBoard() {
+            try {
+                const saved = JSON.parse(localStorage.getItem("dean_leaderboard_v1"));
+                if (Array.isArray(saved) && saved.length === 4) board = saved;
+            } catch (e) { }
+        }
+
+        function saveLocalBoard() {
+            try {localStorage.setItem("dean_leaderboard_v1", JSON.stringify(board));} catch (e) { }
+        }
+
+        async function ensureCloudAuth() {
+            const {data: {session}, error: sessionError} =
+                await supabaseClient.auth.getSession();
+            if (sessionError) throw sessionError;
+            if (session && session.user) {
+                currentUserId = session.user.id;
+                return currentUserId;
             }
-            function saveBest(v) {
-                try {localStorage.setItem('dean_record', String(v));} catch (e) { }
-            }
+            const {data, error} = await supabaseClient.auth.signInAnonymously();
+            if (error) throw error;
+            currentUserId = data.user.id;
+            return currentUserId;
+        }
 
-            // --- Звук (WebAudio вместо Beep) ---
-            let audioCtx = null;
-            function playTone(freq, dur) {
-                if (!soundOn) return;
-                try {
-                    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-                    const osc = audioCtx.createOscillator();
-                    const gain = audioCtx.createGain();
-                    osc.type = 'square';
-                    osc.frequency.value = freq;
-                    gain.gain.value = 0.06;
-                    osc.connect(gain); gain.connect(audioCtx.destination);
-                    osc.start();
-                    osc.stop(audioCtx.currentTime + dur / 1000);
-                } catch (e) { }
-            }
+        async function syncOnlineLeaderboard(course) {
+            if (!currentUserId) return;
+            try {
+                const {data, error} = await supabaseClient
+                    .from("dean_scores")
+                    .select("name, score")
+                    .eq("course", course)
+                    .order("score", {ascending: false})
+                    .order("created_at", {ascending: true})
+                    .limit(5);
 
-            // --- Ввод ---
-            const keys = {};
-            let upP = false, downP = false, jumpP = false, enterP = false, mP = false;
+                if (error) throw error;
 
-            window.addEventListener('keydown', e => {
-                if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
-                keys[e.code] = true;
-                if (e.code === 'KeyM') {
-                    if (!mP) {soundOn = !soundOn; playTone(750, 25); mP = true;}
+                for (let r = 0; r < 5; r++) {
+                    board[course][r] = data[r]
+                        ? {name: String(data[r].name).slice(0, 12), score: Number(data[r].score) || 0}
+                        : {name: "---", score: 0};
                 }
-            });
-            window.addEventListener('keyup', e => {
-                keys[e.code] = false;
-                if (e.code === 'KeyM') mP = false;
-            });
+                saveLocalBoard();
+            } catch (e) {
+                console.error("Ошибка загрузки рекордов:", e);
+            }
+        }
 
-            const kUp = () => keys['ArrowUp'] || keys['KeyW'];
-            const kDown = () => keys['ArrowDown'] || keys['KeyS'];
-            const kJump = () => keys['Space'] || keys['ArrowUp'] || keys['KeyW'];
-            const kEnter = () => keys['Enter'] || keys['Space'];
+        async function submitScore(course, name, sc) {
+            sc = Math.floor(sc);
+            if (sc <= 0) return;
 
-            // --- Проверка столкновений ---
-            function checkHit(ax, ay, aw, ah, bx, by, bw, bh) {
-                return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+            const cleanName = (name && name.trim().length > 0)
+                ? name.trim().slice(0, 12)
+                : "СТУДЕНТ";
+
+            let pos = -1;
+            for (let r = 0; r < 5; r++) {
+                if (sc > board[course][r].score) {pos = r; break;}
+            }
+            if (pos !== -1) {
+                for (let r = 4; r > pos; r--) {
+                    board[course][r] = {
+                        name: board[course][r - 1].name,
+                        score: board[course][r - 1].score
+                    };
+                }
+                board[course][pos] = {name: cleanName, score: sc};
+                saveLocalBoard();
             }
 
-            // --- Обновление логики ---
-            function update() {
-                tick++;
+            try {
+                await ensureCloudAuth();
+                const {error} = await supabaseClient
+                    .from("dean_scores")
+                    .insert({
+                        player_id: currentUserId,
+                        name: cleanName,
+                        course: course,
+                        score: sc
+                    });
+                if (error) throw error;
+                await syncOnlineLeaderboard(course);
+                console.log("Рекорд сохранён в облаке!");
+            } catch (e) {
+                console.error("Ошибка отправки рекорда:", e);
+            }
+        }
 
-                if (gameState === 0) {
-                    // Меню: смена сложности
-                    if (kUp()) {
-                        if (!upP) {difficulty = (difficulty + 3) % 4; playTone(650, 20); upP = true;}
-                    } else upP = false;
-                    if (kDown()) {
-                        if (!downP) {difficulty = (difficulty + 1) % 4; playTone(650, 20); downP = true;}
-                    } else downP = false;
+        loadLocalBoard();
 
-                    if (kEnter()) {
-                        if (!enterP) {
-                            // Старт игры
-                            score = 0;
-                            speed = baseSpeeds[difficulty];
-                            deanDist = 110;
-                            playerY = GROUND_Y;
-                            playerVy = 0;
-                            jumps = 0;
-                            shieldTimer = 0;
-                            coffeeTimer = 0;
-                            flashTimer = 0;
-                            nextSpawn = 40;
-                            for (let i = 0; i < MAX_ENT; i++) entities[i].active = 0;
-                            gameState = 1;
-                            playTone(950, 45);
-                            enterP = true;
-                        }
-                    } else enterP = false;
+        // --- Профиль ---
+        let profile = {name: "СТУДЕНТ", soundOn: 1};
+        try {
+            const p = JSON.parse(localStorage.getItem("dean_profile_v1"));
+            if (p) {
+                if (p.name) profile.name = String(p.name).slice(0, 12);
+                if (typeof p.soundOn === "number") profile.soundOn = p.soundOn;
+            }
+        } catch (e) { }
+
+        function saveProfile() {
+            try {localStorage.setItem("dean_profile_v1", JSON.stringify(profile));} catch (e) { }
+            if (currentUserId) saveProfileToCloud();
+        }
+
+        async function saveProfileToCloud() {
+            if (!currentUserId) return;
+            const {error} = await supabaseClient
+                .from("player_profiles")
+                .upsert({
+                    player_id: currentUserId,
+                    profile: {...profile},
+                    updated_at: new Date().toISOString()
+                }, {onConflict: "player_id"});
+            if (error) console.error("Ошибка сохранения профиля:", error);
+        }
+
+        async function initCloud() {
+            try {
+                await ensureCloudAuth();
+                const {data, error} = await supabaseClient
+                    .from("player_profiles")
+                    .select("profile")
+                    .eq("player_id", currentUserId)
+                    .maybeSingle();
+                if (error) throw error;
+                if (data && data.profile) {
+                    if (data.profile.name) profile.name = String(data.profile.name).slice(0, 12);
+                    if (typeof data.profile.soundOn === "number") profile.soundOn = data.profile.soundOn;
+                    state.playerName = profile.name;
+                    state.soundOn = profile.soundOn;
+                } else {
+                    await saveProfileToCloud();
                 }
-                else if (gameState === 1) {
-                    // Прыжок
-                    if (kJump()) {
-                        if (!jumpP && jumps < 2) {
-                            playerVy = (jumps === 0) ? -13.5 : -11.5;
-                            jumps++;
-                            playTone(jumps === 1 ? 550 : 780, 25);
-                            jumpP = true;
-                        }
-                    } else jumpP = false;
+                cloudReady = true;
+                for (let c = 0; c < 4; c++) syncOnlineLeaderboard(c);
+                console.log("Облачное сохранение подключено!");
+            } catch (e) {
+                console.error("Ошибка подключения Supabase:", e);
+            }
+        }
 
-                    // Подкат
-                    const ducking = kDown() && playerY >= GROUND_Y;
-                    playerH = ducking ? 30 : 56;
+        // --- Хелперы рисования ---
+        function bar(x1, y1, x2, y2, fillCol, strokeCol) {
+            ctx.fillStyle = fillCol;
+            ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
+            if (strokeCol) {
+                ctx.strokeStyle = strokeCol;
+                ctx.lineWidth = 1;
+                ctx.strokeRect(x1 + 0.5, y1 + 0.5, x2 - x1 - 1, y2 - y1 - 1);
+            }
+        }
+        function rect(x1, y1, x2, y2, strokeCol) {
+            ctx.strokeStyle = strokeCol;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(x1 + 0.5, y1 + 0.5, x2 - x1 - 1, y2 - y1 - 1);
+        }
+        function text(str, x, y, col, size, align) {
+            ctx.fillStyle = col;
+            ctx.font = "bold " + (size || 12) + "px 'Courier New', monospace";
+            ctx.textAlign = align || "left";
+            ctx.textBaseline = "top";
+            ctx.fillText(str, x, y);
+            ctx.textAlign = "left";
+        }
+        function ellipse(x, y, rx, ry, fillCol, strokeCol) {
+            ctx.beginPath();
+            ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+            if (fillCol) {ctx.fillStyle = fillCol; ctx.fill();}
+            if (strokeCol) {ctx.strokeStyle = strokeCol; ctx.stroke();}
+        }
 
-                    // Скорость и очки
-                    const curSpeed = speed + (coffeeTimer > 0 ? 3.5 : 0);
-                    score += 0.2 * mults[difficulty];
-                    speed = baseSpeeds[difficulty] + (score / 300);
-                    if (speed > baseSpeeds[difficulty] + 6.0) speed = baseSpeeds[difficulty] + 6.0;
+        // --- Игровое состояние ---
+        const GROUND_Y = 380;
+        const MAX_ENT = 16;
+        const PLAYER_X = 165;
 
-                    if (shieldTimer > 0) shieldTimer--;
-                    if (flashTimer > 0) flashTimer--;
-                    if (coffeeTimer > 0) {
-                        coffeeTimer--;
-                        deanDist += 0.25;
-                        if (deanDist > 135) deanDist = 135;
-                    } else {
-                        deanDist -= 0.03;
-                        if (deanDist < 55) deanDist = 55;
+        const courseNames = [
+            "1 КУРС - ЛЁГКИЙ  (x1.0)",
+            "2 КУРС - НОРМА   (x1.5)",
+            "3 КУРС - СЛОЖНО  (x2.0)",
+            "4 КУРС - ХАРДКОР (x3.0)"
+        ];
+        const baseSpeeds = [5.5, 6.8, 8.2, 9.8];
+        const mults = [1.0, 1.5, 2.0, 3.0];
+
+        let entities = [];
+        for (let i = 0; i < MAX_ENT; i++) entities.push({active: 0});
+
+        let state = {
+            tick: 0,
+            gameState: 0,
+            difficulty: 1,
+            score: 0,
+            bestScore: 0,
+            speed: 6.0,
+            deanDist: 110.0,
+            playerY: GROUND_Y,
+            playerVy: 0,
+            playerH: 56,
+            jumps: 0,
+            shieldTimer: 0,
+            coffeeTimer: 0,
+            flashTimer: 0,
+            flashText: "",
+            nextSpawn: 45,
+            soundOn: profile.soundOn,
+            playerName: profile.name,
+            leaderboardOpen: 0,
+            leaderboardTab: 1,
+            _jumpP: false
+        };
+
+        function refreshBest() {
+            state.bestScore = board[state.difficulty][0].score;
+        }
+        refreshBest();
+
+        // --- Ввод ---
+        const keysDown = {};
+        window.addEventListener("keydown", function (e) {
+            if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+                e.preventDefault();
+            }
+            keysDown[e.code] = true;
+
+            if (e.code === "KeyM") {
+                state.soundOn = state.soundOn ? 0 : 1;
+                profile.soundOn = state.soundOn;
+                saveProfile();
+                playTone(750, 25, state.soundOn);
+                return;
+            }
+
+            if (e.code === "KeyL" && !state.leaderboardOpen &&
+                (state.gameState === 0 || state.gameState === 2)) {
+                state.leaderboardOpen = 1;
+                state.leaderboardTab = state.difficulty;
+                syncOnlineLeaderboard(state.leaderboardTab);
+                playTone(850, 25, state.soundOn);
+                return;
+            }
+
+            if (e.key === "Escape" && state.leaderboardOpen) {
+                state.leaderboardOpen = 0;
+                playTone(600, 25, state.soundOn);
+                return;
+            }
+
+            if (state.leaderboardOpen) {
+                if (e.code === "ArrowLeft" || e.code === "KeyA") {
+                    state.leaderboardTab = (state.leaderboardTab + 3) % 4;
+                    syncOnlineLeaderboard(state.leaderboardTab);
+                    playTone(650, 20, state.soundOn);
+                } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+                    state.leaderboardTab = (state.leaderboardTab + 1) % 4;
+                    syncOnlineLeaderboard(state.leaderboardTab);
+                    playTone(650, 20, state.soundOn);
+                } else if (e.code === "Digit1" || e.code === "Numpad1") {
+                    state.leaderboardTab = 0; syncOnlineLeaderboard(0);
+                } else if (e.code === "Digit2" || e.code === "Numpad2") {
+                    state.leaderboardTab = 1; syncOnlineLeaderboard(1);
+                } else if (e.code === "Digit3" || e.code === "Numpad3") {
+                    state.leaderboardTab = 2; syncOnlineLeaderboard(2);
+                } else if (e.code === "Digit4" || e.code === "Numpad4") {
+                    state.leaderboardTab = 3; syncOnlineLeaderboard(3);
+                } else if (e.code === "KeyL") {
+                    state.leaderboardOpen = 0;
+                    playTone(600, 25, state.soundOn);
+                }
+                return;
+            }
+
+            if (state.gameState === 0) {
+                if (e.code === "ArrowUp" || e.code === "KeyW") {
+                    state.difficulty = (state.difficulty + 3) % 4;
+                    refreshBest();
+                    playTone(650, 20, state.soundOn);
+                } else if (e.code === "ArrowDown" || e.code === "KeyS") {
+                    state.difficulty = (state.difficulty + 1) % 4;
+                    refreshBest();
+                    playTone(650, 20, state.soundOn);
+                } else if (e.code === "Digit1" || e.code === "Numpad1") {
+                    state.difficulty = 0; refreshBest(); startGame();
+                } else if (e.code === "Digit2" || e.code === "Numpad2") {
+                    state.difficulty = 1; refreshBest(); startGame();
+                } else if (e.code === "Digit3" || e.code === "Numpad3") {
+                    state.difficulty = 2; refreshBest(); startGame();
+                } else if (e.code === "Digit4" || e.code === "Numpad4") {
+                    state.difficulty = 3; refreshBest(); startGame();
+                } else if (e.key === "Enter") {
+                    startGame();
+                }
+            } else if (state.gameState === 2) {
+                if (e.key === "Enter") {
+                    startGame();
+                } else if (e.key === "Backspace") {
+                    state.gameState = 0;
+                    refreshBest();
+                    playTone(650, 30, state.soundOn);
+                }
+            }
+        });
+
+        window.addEventListener("keyup", function (e) {
+            keysDown[e.code] = false;
+        });
+
+        function startGame() {
+            state.score = 0;
+            state.speed = baseSpeeds[state.difficulty];
+            state.deanDist = 110.0;
+            state.playerY = GROUND_Y;
+            state.playerVy = 0;
+            state.playerH = 56;
+            state.jumps = 0;
+            state.shieldTimer = 0;
+            state.coffeeTimer = 0;
+            state.flashTimer = 0;
+            state.nextSpawn = 40;
+            for (let i = 0; i < MAX_ENT; i++) entities[i].active = 0;
+            state.gameState = 1;
+            playTone(950, 45, state.soundOn);
+        }
+
+        function checkHit(ax, ay, aw, ah, bx, by, bw, bh) {
+            return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+        }
+
+        function update() {
+            if (state.leaderboardOpen) return;
+
+            if (state.gameState === 1) {
+                const wantJump = keysDown["Space"] || keysDown["ArrowUp"] || keysDown["KeyW"];
+                if (wantJump) {
+                    if (!state._jumpP && state.jumps < 2) {
+                        state.playerVy = (state.jumps === 0) ? -13.5 : -11.5;
+                        state.jumps++;
+                        playTone(state.jumps === 1 ? 550 : 780, 25, state.soundOn);
+                        state._jumpP = true;
                     }
+                } else state._jumpP = false;
 
-                    // Физика прыжка
-                    playerY += playerVy;
-                    if (playerY < GROUND_Y) {
-                        playerVy += 0.75;
-                    } else {
-                        playerY = GROUND_Y;
-                        playerVy = 0;
-                        jumps = 0;
-                    }
+                const ducking = (keysDown["ArrowDown"] || keysDown["KeyS"]) && state.playerY >= GROUND_Y;
+                state.playerH = ducking ? 30 : 56;
 
-                    // Спавн препятствий
-                    nextSpawn--;
-                    if (nextSpawn <= 0) {
-                        for (let i = 0; i < MAX_ENT; i++) {
-                            if (!entities[i].active) {
-                                entities[i].active = 1;
-                                entities[i].x = 660;
-                                const r = Math.floor(Math.random() * 100);
-                                if (r < 36) {
-                                    entities[i].type = 0;
-                                    entities[i].y = GROUND_Y - 36;
-                                    entities[i].w = 38; entities[i].h = 36;
-                                } else if (r < 68) {
-                                    entities[i].type = 1;
-                                    entities[i].y = GROUND_Y - 82;
-                                    entities[i].w = 48; entities[i].h = 44;
-                                } else if (r < 85) {
-                                    entities[i].type = 2;
-                                    entities[i].y = GROUND_Y - 8;
-                                    entities[i].w = 50; entities[i].h = 10;
-                                } else if (r < 93) {
-                                    entities[i].type = 3;
-                                    entities[i].y = GROUND_Y - (Math.random() < 0.5 ? 40 : 92);
-                                    entities[i].w = 28; entities[i].h = 26;
-                                } else {
-                                    entities[i].type = 4;
-                                    entities[i].y = GROUND_Y - (Math.random() < 0.5 ? 40 : 92);
-                                    entities[i].w = 28; entities[i].h = 26;
-                                }
-                                break;
-                            }
-                        }
-                        nextSpawn = 45 + Math.floor(Math.random() * 35);
-                    }
+                const curSpeed = state.speed + (state.coffeeTimer > 0 ? 3.5 : 0);
+                state.score += 0.2 * mults[state.difficulty];
+                state.speed = baseSpeeds[state.difficulty] + (state.score / 300);
+                if (state.speed > baseSpeeds[state.difficulty] + 6.0)
+                    state.speed = baseSpeeds[state.difficulty] + 6.0;
 
-                    // Хитбокс игрока
-                    const px = PLAYER_X + 3;
-                    const py = playerY - playerH + 2;
-                    const pw = 20;
-                    const ph = playerH - 2;
+                if (state.shieldTimer > 0) state.shieldTimer--;
+                if (state.flashTimer > 0) state.flashTimer--;
+                if (state.coffeeTimer > 0) {
+                    state.coffeeTimer--;
+                    state.deanDist += 0.25;
+                    if (state.deanDist > 135) state.deanDist = 135;
+                } else {
+                    state.deanDist -= 0.03;
+                    if (state.deanDist < 55) state.deanDist = 55;
+                }
 
+                state.playerY += state.playerVy;
+                if (state.playerY < GROUND_Y) {
+                    state.playerVy += 0.75;
+                } else {
+                    state.playerY = GROUND_Y;
+                    state.playerVy = 0;
+                    state.jumps = 0;
+                }
+
+                state.nextSpawn--;
+                if (state.nextSpawn <= 0) {
                     for (let i = 0; i < MAX_ENT; i++) {
-                        if (!entities[i].active) continue;
-                        entities[i].x -= curSpeed;
-
-                        if (checkHit(px, py, pw, ph, entities[i].x, entities[i].y, entities[i].w, entities[i].h)) {
-                            if (entities[i].type === 3) {
-                                shieldTimer = 300;
-                                flashText = 'СПРАВКА (ЩИТ)!';
-                                flashTimer = 25;
-                                playTone(1050, 35);
-                            } else if (entities[i].type === 4) {
-                                coffeeTimer = 180;
-                                score += 25;
-                                flashText = 'КОФЕ +25!';
-                                flashTimer = 25;
-                                playTone(1200, 35);
+                        if (!entities[i].active) {
+                            entities[i].active = 1;
+                            entities[i].x = 660;
+                            const r = Math.floor(Math.random() * 100);
+                            if (r < 36) {
+                                entities[i].type = 0;
+                                entities[i].y = GROUND_Y - 36;
+                                entities[i].w = 38; entities[i].h = 36;
+                            } else if (r < 68) {
+                                entities[i].type = 1;
+                                entities[i].y = GROUND_Y - 82;
+                                entities[i].w = 48; entities[i].h = 44;
+                            } else if (r < 85) {
+                                entities[i].type = 2;
+                                entities[i].y = GROUND_Y - 8;
+                                entities[i].w = 50; entities[i].h = 10;
+                            } else if (r < 93) {
+                                entities[i].type = 3;
+                                entities[i].y = GROUND_Y - (Math.random() < 0.5 ? 40 : 92);
+                                entities[i].w = 28; entities[i].h = 26;
                             } else {
-                                if (shieldTimer > 0) {
-                                    shieldTimer = 0;
-                                    flashText = 'СПРАВКА СПАСЛА!';
-                                    flashTimer = 25;
-                                    playTone(900, 40);
-                                } else {
-                                    deanDist -= (entities[i].type === 2) ? 35 : 55;
-                                    flashText = 'ДЕКАН БЛИЗКО!';
-                                    flashTimer = 25;
-                                    playTone(220, 60);
-                                    if (deanDist <= 0) {
-                                        deanDist = 0;
-                                        gameState = 2;
-                                        if (Math.floor(score) > bestScore) {
-                                            bestScore = Math.floor(score);
-                                            saveBest(bestScore);
-                                        }
-                                        playTone(160, 180);
-                                    }
-                                }
+                                entities[i].type = 4;
+                                entities[i].y = GROUND_Y - (Math.random() < 0.5 ? 40 : 92);
+                                entities[i].w = 28; entities[i].h = 26;
                             }
-                            entities[i].active = 0;
-                        } else if (entities[i].x + entities[i].w < -40) {
-                            entities[i].active = 0;
+                            break;
                         }
                     }
-                }
-                else if (gameState === 2) {
-                    if (kEnter()) {
-                        if (!enterP) {gameState = 0; enterP = true;}
-                    } else enterP = false;
-                }
-            }
-
-            // --- Отрисовка ---
-            function drawCorridor() {
-                // Фон
-                ctx.fillStyle = '#00008B';
-                ctx.fillRect(0, 0, W, H);
-
-                const shift = Math.floor(tick * (gameState === 1 ? speed * 0.5 : 1.0)) % 200;
-                for (let x = -shift; x < W + 40; x += 200) {
-                    // Дверь аудитории
-                    ctx.fillStyle = '#555';
-                    ctx.fillRect(x + 25, 165, 65, 215);
-                    ctx.strokeStyle = '#89CFF0';
-                    ctx.lineWidth = 1;
-                    ctx.strokeRect(x + 25, 165, 65, 215);
-
-                    // Табличка "АУД"
-                    ctx.fillStyle = '#FFFF00';
-                    ctx.fillRect(x + 42, 180, 31, 15);
-                    ctx.fillStyle = '#000';
-                    ctx.font = '11px monospace';
-                    ctx.textAlign = 'left';
-                    ctx.fillText('АУД', x + 46, 192);
-
-                    // Стенд расписания
-                    ctx.fillStyle = '#000';
-                    ctx.fillRect(x + 120, 195, 55, 45);
-                    ctx.strokeStyle = '#00FFFF';
-                    ctx.strokeRect(x + 120, 195, 55, 45);
+                    state.nextSpawn = 45 + Math.floor(Math.random() * 35);
                 }
 
-                // Пол
-                ctx.fillStyle = '#C0C0C0';
-                ctx.fillRect(0, 380, W, 100);
-                ctx.fillStyle = '#FFFF00';
-                ctx.fillRect(0, 380, W, 5);
-            }
+                const px = PLAYER_X + 3;
+                const py = state.playerY - state.playerH + 2;
+                const pw = 20;
+                const ph = state.playerH - 2;
 
-            function drawDean(x, y) {
-                const bob = (Math.floor(tick / 4) % 2 === 0) ? 0 : -4;
-
-                // Красный плащ
-                ctx.fillStyle = '#FF0000';
-                ctx.beginPath();
-                ctx.moveTo(x, y);
-                ctx.lineTo(x + 36, y);
-                ctx.lineTo(x + 30, y - 62 + bob);
-                ctx.lineTo(x + 6, y - 62 + bob);
-                ctx.closePath();
-                ctx.fill();
-
-                // Голова
-                ctx.fillStyle = '#FFFF00';
-                ctx.beginPath();
-                ctx.arc(x + 18, y - 74 + bob, 12, 0, Math.PI * 2);
-                ctx.fill();
-
-                // Злые брови
-                ctx.strokeStyle = '#000';
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.moveTo(x + 11, y - 78 + bob); ctx.lineTo(x + 18, y - 74 + bob);
-                ctx.moveTo(x + 25, y - 78 + bob); ctx.lineTo(x + 18, y - 74 + bob);
-                ctx.stroke();
-                ctx.lineWidth = 1;
-
-                // Приказ в руке
-                ctx.fillStyle = '#FFF';
-                ctx.fillRect(x + 34, y - 50 + bob, 18, 22);
-                ctx.strokeStyle = '#FF0000';
-                ctx.strokeRect(x + 34, y - 50 + bob, 18, 22);
-                ctx.fillStyle = '#FF0000';
-                ctx.font = 'bold 12px monospace';
-                ctx.textAlign = 'left';
-                ctx.fillText('!', x + 40, y - 40 + bob);
-            }
-
-            function drawStudent(x, y, h) {
-                const leg = (Math.floor(tick / 3) % 2 === 0) ? 5 : -5;
-
-                // Щит
-                if (shieldTimer > 0) {
-                    ctx.strokeStyle = '#E0FFFF';
-                    ctx.lineWidth = 2;
-                    ctx.beginPath();
-                    ctx.arc(x + 14, y - h / 2, 36, 0, Math.PI * 2);
-                    ctx.stroke();
-                    ctx.lineWidth = 1;
-                }
-
-                // Рюкзак
-                ctx.fillStyle = '#008000';
-                ctx.fillRect(x - 7, y - h + 14, 9, h - 28);
-
-                // Куртка
-                ctx.fillStyle = (coffeeTimer > 0) ? '#FFFF00' : '#90EE90';
-                ctx.fillRect(x, y - h + 14, 26, h - 28);
-
-                // Голова
-                ctx.fillStyle = '#FF6666';
-                ctx.beginPath();
-                ctx.arc(x + 14, y - h + 6, 9, 0, Math.PI * 2);
-                ctx.fill();
-
-                // Красная шапка
-                ctx.fillStyle = '#FF0000';
-                ctx.fillRect(x + 4, y - h - 5, 20, 6);
-
-                // Ноги
-                ctx.strokeStyle = '#000';
-                ctx.lineWidth = 3;
-                ctx.beginPath();
-                ctx.moveTo(x + 8, y - 14); ctx.lineTo(x + 8 - leg, y);
-                ctx.moveTo(x + 18, y - 14); ctx.lineTo(x + 18 + leg, y);
-                ctx.stroke();
-                ctx.lineWidth = 1;
-            }
-
-            function drawEntities() {
                 for (let i = 0; i < MAX_ENT; i++) {
-                    const e = entities[i];
-                    if (!e.active) continue;
-                    const ex = e.x, ey = e.y, ew = e.w, eh = e.h;
+                    if (!entities[i].active) continue;
+                    entities[i].x -= curSpeed;
 
-                    if (e.type === 0) { // Стопка курсовых
-                        ctx.fillStyle = '#8B4513';
-                        ctx.fillRect(ex, ey, ew, eh);
-                        ctx.strokeStyle = '#FFFF00';
-                        ctx.strokeRect(ex, ey, ew, eh);
-                        ctx.fillStyle = '#FFF';
-                        ctx.font = '11px monospace';
-                        ctx.textAlign = 'left';
-                        ctx.fillText('КУРС', ex + 4, ey + 22);
-                    } else if (e.type === 1) { // Приказ (подкат)
-                        ctx.fillStyle = '#FF0000';
-                        ctx.fillRect(ex, ey, ew, eh);
-                        ctx.strokeStyle = '#FFFF00';
-                        ctx.strokeRect(ex, ey, ew, eh);
-                        ctx.fillStyle = '#FFF';
-                        ctx.font = '10px monospace';
-                        ctx.textAlign = 'left';
-                        ctx.fillText('ПРИКАЗ', ex + 3, ey + 26);
-                    } else if (e.type === 2) { // Лужа кофе
-                        ctx.fillStyle = '#8B4513';
-                        ctx.beginPath();
-                        ctx.ellipse(ex + ew / 2, ey + 5, ew / 2, 5, 0, 0, Math.PI * 2);
-                        ctx.fill();
-                    } else if (e.type === 3) { // Справка (щит)
-                        ctx.fillStyle = '#E0FFFF';
-                        ctx.fillRect(ex, ey, ew, eh);
-                        ctx.strokeStyle = '#FFF';
-                        ctx.strokeRect(ex, ey, ew, eh);
-                        ctx.fillStyle = '#000';
-                        ctx.font = '10px monospace';
-                        ctx.textAlign = 'left';
-                        ctx.fillText('СПР', ex + 3, ey + 18);
-                    } else if (e.type === 4) { // Энергетик
-                        ctx.fillStyle = '#FFFF00';
-                        ctx.fillRect(ex, ey, ew, eh);
-                        ctx.strokeStyle = '#FFF';
-                        ctx.strokeRect(ex, ey, ew, eh);
-                        ctx.fillStyle = '#000';
-                        ctx.font = '10px monospace';
-                        ctx.textAlign = 'left';
-                        ctx.fillText('КОФ', ex + 3, ey + 18);
+                    if (checkHit(px, py, pw, ph, entities[i].x, entities[i].y, entities[i].w, entities[i].h)) {
+                        if (entities[i].type === 3) {
+                            state.shieldTimer = 300;
+                            state.flashText = "СПРАВКА (ЩИТ)!";
+                            state.flashTimer = 25;
+                            playTone(1050, 35, state.soundOn);
+                        } else if (entities[i].type === 4) {
+                            state.coffeeTimer = 180;
+                            state.score += 25;
+                            state.flashText = "КОФЕ +25!";
+                            state.flashTimer = 25;
+                            playTone(1200, 35, state.soundOn);
+                        } else {
+                            if (state.shieldTimer > 0) {
+                                state.shieldTimer = 0;
+                                state.flashText = "СПРАВКА СПАСЛА!";
+                                state.flashTimer = 25;
+                                playTone(900, 40, state.soundOn);
+                            } else {
+                                state.deanDist -= (entities[i].type === 2) ? 35 : 55;
+                                state.flashText = "ДЕКАН БЛИЗКО!";
+                                state.flashTimer = 25;
+                                playTone(220, 60, state.soundOn);
+                                if (state.deanDist <= 0) {
+                                    state.deanDist = 0;
+                                    state.gameState = 2;
+                                    submitScore(state.difficulty, state.playerName, state.score);
+                                    refreshBest();
+                                    playTone(160, 180, state.soundOn);
+                                }
+                            }
+                        }
+                        entities[i].active = 0;
+                    } else if (entities[i].x + entities[i].w < -40) {
+                        entities[i].active = 0;
                     }
                 }
             }
+        }
 
-            function drawHUD() {
-                ctx.fillStyle = '#00008B';
-                ctx.fillRect(16, 16, 608, 26);
-                ctx.strokeStyle = '#FFFF00';
-                ctx.strokeRect(16, 16, 608, 26);
-                ctx.fillStyle = '#FFF';
-                ctx.font = '12px monospace';
-                ctx.textAlign = 'left';
-                const hud = `ДИСТАНЦИЯ:${Math.floor(score)} м   РЕКОРД:${bestScore} м   [M]ЗВУК:${soundOn ? 'ВКЛ' : 'ВЫКЛ'}`;
-                ctx.fillText(hud, 26, 33);
+        function drawCorridor() {
+            bar(0, 0, 640, 480, C.BLUE);
 
-                if (flashTimer > 0 && gameState === 1) {
-                    ctx.fillStyle = '#FFFF00';
-                    ctx.font = 'bold 13px monospace';
-                    ctx.textAlign = 'left';
-                    ctx.fillText(flashText, PLAYER_X - 15, playerY - playerH - 22);
+            const shift = Math.floor(state.tick * (state.gameState === 1 ? state.speed * 0.5 : 1.0)) % 200;
+            for (let x = -shift; x < 680; x += 200) {
+                bar(x + 25, 165, x + 90, 380, C.DARKGRAY, C.LIGHTBLUE);
+                bar(x + 42, 180, x + 73, 195, C.YELLOW);
+                text("АУД", x + 46, 182, C.BLACK, 11);
+                bar(x + 120, 195, x + 175, 240, C.BLACK, C.CYAN);
+            }
+
+            bar(0, 380, 640, 480, C.LIGHTGRAY);
+            bar(0, 380, 640, 385, C.YELLOW);
+        }
+
+        function drawDean(x, y) {
+            const bob = (Math.floor(state.tick / 4) % 2 === 0) ? 0 : -4;
+
+            ctx.fillStyle = C.RED;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + 36, y);
+            ctx.lineTo(x + 30, y - 62 + bob);
+            ctx.lineTo(x + 6, y - 62 + bob);
+            ctx.closePath();
+            ctx.fill();
+
+            ellipse(x + 18, y - 74 + bob, 12, 12, C.YELLOW);
+
+            ctx.strokeStyle = C.BLACK;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(x + 11, y - 78 + bob); ctx.lineTo(x + 18, y - 74 + bob);
+            ctx.moveTo(x + 25, y - 78 + bob); ctx.lineTo(x + 18, y - 74 + bob);
+            ctx.stroke();
+            ctx.lineWidth = 1;
+
+            bar(x + 34, y - 50 + bob, x + 52, y - 28 + bob, C.WHITE, C.RED);
+            text("!", x + 40, y - 42 + bob, C.RED, 12);
+        }
+
+        function drawStudent(x, y, h) {
+            const leg = (Math.floor(state.tick / 3) % 2 === 0) ? 5 : -5;
+
+            if (state.shieldTimer > 0) {
+                ellipse(x + 14, y - h / 2, 36, 36, null, C.LIGHTCYAN);
+            }
+
+            bar(x - 7, y - h + 14, x + 2, y - 14, C.GREEN);
+
+            const bodyCol = (state.coffeeTimer > 0) ? C.YELLOW : C.LIGHTGREEN;
+            bar(x, y - h + 14, x + 26, y - 14, bodyCol);
+
+            ellipse(x + 14, y - h + 6, 9, 9, C.LIGHTRED);
+            bar(x + 4, y - h - 5, x + 24, y - h + 1, C.RED);
+
+            ctx.strokeStyle = C.BLACK;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(x + 8, y - 14); ctx.lineTo(x + 8 - leg, y);
+            ctx.moveTo(x + 18, y - 14); ctx.lineTo(x + 18 + leg, y);
+            ctx.stroke();
+            ctx.lineWidth = 1;
+        }
+
+        function drawEntities() {
+            for (let i = 0; i < MAX_ENT; i++) {
+                const e = entities[i];
+                if (!e.active) continue;
+                const ex = e.x, ey = e.y, ew = e.w, eh = e.h;
+
+                if (e.type === 0) {
+                    bar(ex, ey, ex + ew, ey + eh, C.BROWN, C.YELLOW);
+                    text("КУРС", ex + 4, ey + 12, C.WHITE, 11);
+                } else if (e.type === 1) {
+                    bar(ex, ey, ex + ew, ey + eh, C.RED, C.YELLOW);
+                    text("ПРИКАЗ", ex + 3, ey + 14, C.WHITE, 10);
+                } else if (e.type === 2) {
+                    ellipse(ex + ew / 2, ey + 5, ew / 2, 5, C.BROWN);
+                } else if (e.type === 3) {
+                    bar(ex, ey, ex + ew, ey + eh, C.LIGHTCYAN, C.WHITE);
+                    text("СПР", ex + 3, ey + 8, C.BLACK, 10);
+                } else if (e.type === 4) {
+                    bar(ex, ey, ex + ew, ey + eh, C.YELLOW, C.WHITE);
+                    text("КОФ", ex + 3, ey + 8, C.BLACK, 10);
                 }
+            }
+        }
 
-                ctx.strokeStyle = '#FFFF00';
-                ctx.lineWidth = 2;
-                ctx.strokeRect(8, 8, W - 16, H - 16);
-                ctx.lineWidth = 1;
+        function drawHUD() {
+            bar(16, 16, 624, 42, C.BLUE, C.YELLOW);
+            const hud = "ДИСТАНЦИЯ:" + Math.floor(state.score) + " м   РЕКОРД:" + state.bestScore + " м   [M]ЗВУК:" + (state.soundOn ? "ВКЛ" : "ВЫКЛ");
+            text(hud, 26, 23, C.WHITE, 11);
+
+            if (state.flashTimer > 0 && state.gameState === 1) {
+                text(state.flashText, PLAYER_X - 15, state.playerY - state.playerH - 22, C.YELLOW, 12);
             }
 
-            function drawMenu() {
-                ctx.fillStyle = '#00008B';
-                ctx.fillRect(130, 110, 380, 250);
-                ctx.strokeStyle = '#FFFF00';
-                ctx.lineWidth = 2;
-                ctx.strokeRect(130, 110, 380, 250);
-                ctx.lineWidth = 1;
+            rect(8, 8, 632, 472, C.YELLOW);
+        }
 
-                ctx.fillStyle = '#FFFF00';
-                ctx.font = 'bold 22px monospace';
-                ctx.textAlign = 'center';
-                ctx.fillText('ПОБЕГ ОТ ДЕКАНА', 320, 148);
+        function drawMenu() {
+            bar(130, 110, 510, 360, C.BLUE, C.YELLOW);
+            rect(134, 114, 506, 356, C.YELLOW);
 
-                ctx.font = '13px monospace';
-                for (let d = 0; d < 4; d++) {
-                    const by = 168 + d * 30;
-                    if (d === difficulty) {
-                        ctx.fillStyle = '#FF0000';
-                        ctx.fillRect(160, by, 320, 22);
-                        ctx.strokeStyle = '#FFFF00';
-                        ctx.strokeRect(160, by, 320, 22);
-                        ctx.fillStyle = '#FFF';
-                    } else {
-                        ctx.fillStyle = '#C0C0C0';
-                    }
-                    ctx.textAlign = 'left';
-                    ctx.fillText(courseNames[d], 180, by + 16);
+            text("ПОБЕГ ОТ ДЕКАНА", 320, 124, C.YELLOW, 18, "center");
+
+            for (let d = 0; d < 4; d++) {
+                const by = 168 + d * 30;
+                const rowLine = courseNames[d] + " | ТОП: " + board[d][0].score;
+                if (d === state.difficulty) {
+                    bar(160, by, 480, by + 22, C.RED, C.YELLOW);
+                    text(Math.floor(state.tick / 6) % 2 === 0 ? ">" : "-", 166, by + 5, C.WHITE, 12);
+                    text(rowLine, 180, by + 5, C.WHITE, 11);
+                } else {
+                    bar(164, by + 2, 476, by + 20, C.DARKGRAY);
+                    text(rowLine, 180, by + 5, C.LIGHTGRAY, 11);
                 }
-
-                ctx.fillStyle = '#90EE90';
-                ctx.font = '11px monospace';
-                ctx.textAlign = 'left';
-                ctx.fillText('[W/S] ВЫБОР СЛОЖНОСТИ   [SPACE] ПРЫЖОК x2', 155, 310);
-                ctx.fillStyle = '#FFFF00';
-                ctx.fillText('НАЖМИТЕ [ENTER] ДЛЯ СТАРТА', 175, 335);
             }
 
-            function drawGameOver() {
-                ctx.fillStyle = '#FF0000';
-                ctx.fillRect(165, 165, 310, 150);
-                ctx.strokeStyle = '#FFFF00';
-                ctx.lineWidth = 2;
-                ctx.strokeRect(165, 165, 310, 150);
-                ctx.lineWidth = 1;
+            const leaderInfo = "СТУДЕНТ: " + state.playerName + "  |  ЛИДЕР КУРСА: " + board[state.difficulty][0].name + " (" + board[state.difficulty][0].score + ")";
+            text(leaderInfo, 320, 292, C.LIGHTCYAN, 11, "center");
+            text("[W/S] ИЛИ [СТРЕЛКИ] — ВЫБОР КУРСА", 320, 314, C.YELLOW, 11, "center");
+            text("[ENTER] / [1-4] — СТАРТ", 320, 334, C.LIGHTGREEN, 12, "center");
+            text("[L] — ТАБЛИЦА ЛИДЕРОВ", 320, 354, C.WHITE, 11, "center");
+        }
 
-                ctx.fillStyle = '#FFFF00';
-                ctx.font = 'bold 22px monospace';
-                ctx.textAlign = 'center';
-                ctx.fillText('ДЕКАН ДОГНАЛ!', 320, 205);
+        function drawGameOver() {
+            bar(165, 165, 475, 315, C.RED, C.YELLOW);
+            rect(169, 169, 471, 311, C.YELLOW);
 
-                ctx.fillStyle = '#FFF';
-                ctx.font = '13px monospace';
-                ctx.fillText(`ДИСТАНЦИЯ: ${Math.floor(score)} м   РЕКОРД: ${bestScore} м`, 320, 245);
+            text("ДЕКАН ДОГНАЛ!", 320, 178, C.YELLOW, 20, "center");
+            text("ДИСТАНЦИЯ: " + Math.floor(state.score) + " м   РЕКОРД: " + state.bestScore + " м", 320, 218, C.WHITE, 12, "center");
+            text("[ENTER] — ИГРАТЬ СНОВА", 320, 250, C.WHITE, 12, "center");
+            text("[L] — ТАБЛИЦА ЛИДЕРОВ", 320, 272, C.LIGHTGREEN, 12, "center");
+            text("[BACKSPACE] — В МЕНЮ", 320, 294, C.WHITE, 12, "center");
+        }
 
-                ctx.fillStyle = '#FFFF00';
-                ctx.font = '12px monospace';
-                ctx.fillText('[ENTER] / [ПРОБЕЛ] - В МЕНЮ', 320, 285);
+        function drawLeaderboard() {
+            bar(105, 96, 535, 424, C.BLUE, C.YELLOW);
+            rect(109, 100, 531, 420, C.YELLOW);
+
+            text("ТАБЛИЦА ЛИДЕРОВ", 320, 110, C.YELLOW, 18, "center");
+            const tabs = ["1 КУРС", "2 КУРС", "3 КУРС", "4 КУРС"];
+            for (let c = 0; c < 4; c++) {
+                const tx = 128 + c * 98;
+                if (c === state.leaderboardTab) {
+                    bar(tx, 142, tx + 88, 164, C.RED, C.YELLOW);
+                    text(tabs[c], tx + 44, 148, C.WHITE, 11, "center");
+                } else {
+                    bar(tx, 144, tx + 88, 162, C.DARKGRAY);
+                    text(tabs[c], tx + 44, 148, C.LIGHTGRAY, 11, "center");
+                }
             }
 
-            function render() {
-                drawCorridor();
-                drawEntities();
-                drawDean(PLAYER_X - Math.floor(deanDist), GROUND_Y);
-                drawStudent(PLAYER_X, Math.floor(playerY), playerH);
-                drawHUD();
-                if (gameState === 0) drawMenu();
-                else if (gameState === 2) drawGameOver();
+            for (let r = 0; r < 5; r++) {
+                const ry = 180 + r * 36;
+                const rowCol = r === 0 ? C.BROWN : (r === 1 ? C.DARKGRAY : C.BLACK);
+                bar(128, ry, 512, ry + 28, rowCol, r === 0 ? C.YELLOW : C.LIGHTGRAY);
+                const tc = r === 0 ? C.YELLOW : (r === 1 ? C.LIGHTCYAN : C.WHITE);
+                text("#" + (r + 1), 142, ry + 8, tc, 12);
+                text(board[state.leaderboardTab][r].name, 190, ry + 8, tc, 12);
+                text(board[state.leaderboardTab][r].score + " м", 496, ry + 8, tc, 12, "right");
             }
 
-            // --- Главный цикл (30 FPS как в оригинале через delay(30)) ---
-            let lastTime = 0;
-            const frameInterval = 30; // мс
+            text("[1-4] ИЛИ [A/D] — ВЫБОР КУРСА", 320, 372, C.LIGHTCYAN, 11, "center");
+            text("[L] ИЛИ [ESC] — ЗАКРЫТЬ", 320, 394, C.YELLOW, 12, "center");
+        }
 
-            function loop(now) {
-                requestAnimationFrame(loop);
-                if (now - lastTime < frameInterval) return;
-                lastTime = now;
-                update();
-                render();
-            }
-            requestAnimationFrame(loop);
-        })();
+        function render() {
+            drawCorridor();
+            drawEntities();
+            drawDean(PLAYER_X - Math.floor(state.deanDist), GROUND_Y);
+            drawStudent(PLAYER_X, Math.floor(state.playerY), state.playerH);
+            drawHUD();
+
+            if (state.gameState === 0 && !state.leaderboardOpen) drawMenu();
+            else if (state.gameState === 2 && !state.leaderboardOpen) drawGameOver();
+
+            if (state.leaderboardOpen) drawLeaderboard();
+        }
+
+        // Запуск облака
+        initCloud();
+
+        // Главный цикл 30 FPS
+        setInterval(function () {
+            update();
+            render();
+            state.tick++;
+        }, 30);
     </script>
 </body>
 
