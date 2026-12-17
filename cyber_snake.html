@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>КИБЕР-ЗМЕЙКА 8-БИТ</title>
+    <title>Maked by DenisLikeGPT — КИБЕР-ЗМЕЙКА 8-БИТ</title>
     <style>
         * {
             box-sizing: border-box;
@@ -93,17 +93,27 @@
 
     <div class="top-bar">
         <a class="btn-back" href="index.html">← В каталог</a>
-        <span class="title-tag">Maked by DenisLike19</span>
+        <span class="title-tag">Maked by DenisLikeGPT</span>
         <a class="btn-dl" href="cyber_snake.cpp" download="cyber_snake.cpp">Скачать .cpp</a>
     </div>
 
     <canvas id="game" width="640" height="480"></canvas>
     <div class="hint">В игре: [Space] — выстрел (-2 хвоста) | [Shift] — рывок x2 | Меню: [P] 1/2 игрока | [C] скин | [H]
         голова | [M] звук</div>
-
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
         const canvas = document.getElementById("game");
         const ctx = canvas.getContext("2d");
+        const SUPABASE_URL = "https://ogafadggumftzmpkfteh.supabase.co";
+        const SUPABASE_KEY = "sb_publishable_WYAcDw0dbkYAESWq61ZHSg_7UyC8wju";
+
+        const supabaseClient = window.supabase.createClient(
+            SUPABASE_URL,
+            SUPABASE_KEY
+        );
+
+        let currentUserId = null;
+        let cloudReady = false;
 
         const COLS = 30;
         const ROWS = 18;
@@ -125,7 +135,7 @@
                 osc.connect(gain);
                 gain.connect(audioCtx.destination);
                 osc.start();
-                setTimeout(function () { osc.stop(); }, dur);
+                setTimeout(function () {osc.stop();}, dur);
             } catch (e) { }
         }
 
@@ -133,7 +143,7 @@
         for (let c = 0; c < 4; c++) {
             board[c] = new Array(5);
             for (let r = 0; r < 5; r++) {
-                board[c][r] = { name: "---", score: 0 };
+                board[c][r] = {name: "---", score: 0};
             }
         }
 
@@ -143,39 +153,81 @@
         } catch (e) { }
 
         function saveBoard() {
-            try { localStorage.setItem("snake_board_v5", JSON.stringify(board)); } catch (e) { }
+            try {localStorage.setItem("snake_board_v5", JSON.stringify(board));} catch (e) { }
         }
 
-        function submitScore(diff, name, sc) {
+
+        async function submitScore(diff, name, sc) {
             if (sc <= 0) return;
-            const clean = (name && name.trim().length > 0) ? name.trim().slice(0, 12) : "ДЕНИС";
+
+            const clean = (name && name.trim().length > 0)
+                ? name.trim().slice(0, 12)
+                : "ДЕНИС";
+
+            // Сначала сохраняем рекорд локально
             let pos = -1;
+
             for (let r = 0; r < 5; r++) {
-                if (sc > board[diff][r].score) { pos = r; break; }
+                if (sc > board[diff][r].score) {
+                    pos = r;
+                    break;
+                }
             }
+
             if (pos !== -1) {
                 for (let r = 4; r > pos; r--) {
-                    board[diff][r] = { name: board[diff][r - 1].name, score: board[diff][r - 1].score };
+                    board[diff][r] = {
+                        name: board[diff][r - 1].name,
+                        score: board[diff][r - 1].score
+                    };
                 }
-                board[diff][pos] = { name: clean, score: sc };
+
+                board[diff][pos] = {
+                    name: clean,
+                    score: sc
+                };
+
                 saveBoard();
+            }
+
+            // Затем отправляем результат в облако
+            try {
+                await ensureCloudAuth();
+
+                const {error} = await supabaseClient
+                    .from("snake_scores")
+                    .insert({
+                        player_id: currentUserId,
+                        name: clean,
+                        difficulty: diff,
+                        score: sc
+                    });
+
+                if (error) throw error;
+
+                await syncSnakeLeaderboard(diff);
+
+                console.log("Рекорд сохранён в облаке!");
+            } catch (error) {
+                console.error("Ошибка отправки рекорда:", error);
             }
         }
 
-        let s1 = new Array(0), d1 = { x: 1, y: 0 }, nd1 = { x: 1, y: 0 };
-        let s2 = new Array(0), d2 = { x: -1, y: 0 }, nd2 = { x: -1, y: 0 };
+
+        let s1 = new Array(0), d1 = {x: 1, y: 0}, nd1 = {x: 1, y: 0};
+        let s2 = new Array(0), d2 = {x: -1, y: 0}, nd2 = {x: -1, y: 0};
 
         let walls = new Array(0);
         let laserSafeTimer = 0;
         let laserMoveTimer = 260;
 
-        let food = { x: 15, y: 9 };
+        let food = {x: 15, y: 9};
         let bonus = null;
-        let portal1 = { x: 4, y: 2 };
-        let portal2 = { x: 25, y: 15 };
+        let portal1 = {x: 4, y: 2};
+        let portal2 = {x: 25, y: 15};
         let portalTimer = 360;
 
-        let bot = { x: 15, y: 1, dx: 1, dy: 0, deadTimer: 0 };
+        let bot = {x: 15, y: 1, dx: 1, dy: 0, deadTimer: 0};
         let shot = null;
 
         let bossTimer = 0, bossRow = 5, bossCol = 15, nextBossScore = 300;
@@ -205,6 +257,239 @@
         let playerName = localStorage.getItem("snake_name_v5") || "ДЕНИС";
         let nameInput = 0;
         let nameBuf = "";
+
+        async function ensureCloudAuth() {
+            const {data: {session}, error: sessionError} =
+                await supabaseClient.auth.getSession();
+
+            if (sessionError) throw sessionError;
+
+            if (session && session.user) {
+                currentUserId = session.user.id;
+                return currentUserId;
+            }
+
+            const {data, error} =
+                await supabaseClient.auth.signInAnonymously();
+
+            if (error) throw error;
+
+            currentUserId = data.user.id;
+            return currentUserId;
+        }
+
+
+        function applySnakeProfile(profile) {
+            if (!profile) return;
+
+            if (profile.playerName) {
+                playerName = profile.playerName;
+                localStorage.setItem("snake_name_v5", playerName);
+            }
+
+            if (Number.isInteger(profile.difficulty))
+                difficulty = profile.difficulty;
+
+            if (typeof profile.twoPlayers === "number")
+                twoPlayers = profile.twoPlayers;
+
+            if (Number.isInteger(profile.skinId))
+                skinId = profile.skinId;
+
+            if (Number.isInteger(profile.headId))
+                headId = profile.headId;
+
+            if (typeof profile.lasersOn === "number")
+                lasersOn = profile.lasersOn;
+
+            if (typeof profile.wallsSolid === "number")
+                wallsSolid = profile.wallsSolid;
+
+            if (typeof profile.soundOn === "number")
+                soundOn = profile.soundOn;
+        }
+
+
+        async function saveSnakeProfile() {
+            const profile = {
+                playerName,
+                difficulty,
+                twoPlayers,
+                skinId,
+                headId,
+                lasersOn,
+                wallsSolid,
+                soundOn
+            };
+
+            localStorage.setItem("snake_name_v5", playerName);
+
+            if (!cloudReady) return;
+
+            try {
+                await ensureCloudAuth();
+
+                const {error} = await supabaseClient
+                    .from("snake_profiles")
+                    .upsert({
+                        player_id: currentUserId,
+                        profile: profile,
+                        updated_at: new Date().toISOString()
+                    });
+
+                if (error) throw error;
+            } catch (error) {
+                console.error("Ошибка сохранения профиля:", error);
+            }
+        }
+
+
+        async function syncSnakeLeaderboard(diff) {
+            const {data, error} = await supabaseClient
+                .from("snake_scores")
+                .select("name, score")
+                .eq("difficulty", diff)
+                .order("score", {ascending: false})
+                .order("created_at", {ascending: true})
+                .limit(5);
+
+            if (error) throw error;
+
+            for (let r = 0; r < 5; r++) {
+                board[diff][r] = data[r]
+                    ? {name: data[r].name, score: data[r].score}
+                    : {name: "---", score: 0};
+            }
+
+            saveBoard();
+        }
+
+
+        async function initSnakeCloud() {
+            try {
+                await ensureCloudAuth();
+
+                const {data, error} = await supabaseClient
+                    .from("snake_profiles")
+                    .select("profile")
+                    .eq("player_id", currentUserId)
+                    .maybeSingle();
+
+                if (error) throw error;
+
+                cloudReady = true;
+
+                if (data && data.profile) {
+                    applySnakeProfile(data.profile);
+                    localStorage.setItem("snake_name_v5", playerName);
+                } else {
+                    await saveSnakeProfile();
+                }
+
+                for (let diff = 0; diff < 4; diff++) {
+                    await syncSnakeLeaderboard(diff);
+                }
+
+                console.log("Облачное сохранение змейки подключено!");
+            } catch (error) {
+                console.error("Ошибка подключения облака:", error);
+            }
+        }
+        async function snakeHashCode(code) {
+            const data = new TextEncoder().encode(code);
+            const hash = await crypto.subtle.digest("SHA-256", data);
+
+            return Array.from(new Uint8Array(hash))
+                .map(b => b.toString(16).padStart(2, "0"))
+                .join("");
+        }
+
+
+        async function handleSnakeTransfer() {
+            if (!cloudReady) {
+                alert("Облако ещё загружается. Попробуй немного позже.");
+                return;
+            }
+
+            try {
+                await ensureCloudAuth();
+
+                // Создание кода на старом компьютере
+                if (confirm("Создать код переноса профиля на этот компьютер?")) {
+                    const bytes = crypto.getRandomValues(new Uint8Array(8));
+
+                    const code = Array.from(bytes)
+                        .map(b => b.toString(16).padStart(2, "0"))
+                        .join("")
+                        .toUpperCase();
+
+                    const tokenHash = await snakeHashCode(code);
+
+                    const {error} = await supabaseClient.rpc(
+                        "create_snake_transfer",
+                        {p_token_hash: tokenHash}
+                    );
+
+                    if (error) throw error;
+
+                    alert(
+                        "КОД ПЕРЕНОСА:\n\n" +
+                        code +
+                        "\n\nВведи его на новом компьютере.\nКод действует 15 минут."
+                    );
+
+                    return;
+                }
+
+                // Ввод кода на новом компьютере
+                const code = prompt("Введи код переноса со старого компьютера:");
+
+                if (!code) return;
+
+                const cleanCode = code.trim().toUpperCase();
+
+                if (!/^[0-9A-F]{16}$/.test(cleanCode)) {
+                    alert("Неверный формат кода.");
+                    return;
+                }
+
+                const tokenHash = await snakeHashCode(cleanCode);
+
+                const {error} = await supabaseClient.rpc(
+                    "claim_snake_transfer",
+                    {p_token_hash: tokenHash}
+                );
+
+                if (error) throw error;
+
+                // Загружаем перенесённый профиль
+                const {data, error: profileError} = await supabaseClient
+                    .from("snake_profiles")
+                    .select("profile")
+                    .eq("player_id", currentUserId)
+                    .maybeSingle();
+
+                if (profileError) throw profileError;
+
+                if (data && data.profile) {
+                    applySnakeProfile(data.profile);
+                }
+
+                // Обновляем таблицу рекордов
+                for (let diff = 0; diff < 4; diff++) {
+                    await syncSnakeLeaderboard(diff);
+                }
+
+                alert("Профиль и рекорды успешно перенесены!");
+
+            } catch (error) {
+                console.error("Ошибка переноса профиля:", error);
+                alert("Не удалось перенести профиль:\n" + error.message);
+            }
+        }
+
+        initSnakeCloud();
+
         let lbOpen = 0;
         let lbTab = 1;
 
@@ -250,7 +535,7 @@
                         }
                     }
                     if (safe) {
-                        nextWalls.push({ x: x, y: y, len: len, horiz: horiz });
+                        nextWalls.push({x: x, y: y, len: len, horiz: horiz});
                         break;
                     }
                 }
@@ -284,12 +569,12 @@
 
         function startGame() {
             s1 = new Array(0);
-            for (let i = 0; i < 5; i++) s1.push({ x: 8 - i, y: 6 });
-            d1 = { x: 1, y: 0 }; nd1 = { x: 1, y: 0 };
+            for (let i = 0; i < 5; i++) s1.push({x: 8 - i, y: 6});
+            d1 = {x: 1, y: 0}; nd1 = {x: 1, y: 0};
 
             s2 = new Array(0);
-            for (let i = 0; i < 5; i++) s2.push({ x: 21 + i, y: 12 });
-            d2 = { x: -1, y: 0 }; nd2 = { x: -1, y: 0 };
+            for (let i = 0; i < 5; i++) s2.push({x: 21 + i, y: 12});
+            d2 = {x: -1, y: 0}; nd2 = {x: -1, y: 0};
 
             relocateLasers();
             laserSafeTimer = 165;
@@ -303,8 +588,8 @@
             bossTimer = 0; nextBossScore = 300;
             achMsg = null; achLen = false; achCombo = false; achBot = false;
             portalTimer = 360;
-            bot = { x: 15, y: 1, dx: 1, dy: 0, deadTimer: 0 };
-            food = { x: 15, y: 9 };
+            bot = {x: 15, y: 1, dx: 1, dy: 0, deadTimer: 0};
+            food = {x: 15, y: 9};
             gameState = 1;
             playTone(950, 45, soundOn);
         }
@@ -318,10 +603,22 @@
             if (nameInput) {
                 if (e.key === "Escape") {
                     nameInput = 0;
-                } else if (e.key === "Enter") {
+                }
+                if (
+                    e.code === "KeyY" &&
+                    !e.repeat &&
+                    !lbOpen &&
+                    (gameState === 0 || gameState === 2)
+                ) {
+                    e.preventDefault();
+                    handleSnakeTransfer();
+                    return;
+                }
+                else if (e.key === "Enter") {
                     if (nameBuf.trim().length > 0) {
                         playerName = nameBuf.trim().slice(0, 12);
                         localStorage.setItem("snake_name_v5", playerName);
+                        saveSnakeProfile();
                     }
                     nameInput = 0;
                     playTone(1000, 40, soundOn);
@@ -359,21 +656,21 @@
             }
 
             if (gameState === 0) {
-                if (e.code === "ArrowUp" || e.code === "KeyW") { difficulty = (difficulty + 3) % 4; playTone(650, 20, soundOn); }
-                else if (e.code === "ArrowDown" || e.code === "KeyS") { difficulty = (difficulty + 1) % 4; playTone(650, 20, soundOn); }
-                else if (e.code === "KeyP") { twoPlayers = twoPlayers ? 0 : 1; playTone(750, 25, soundOn); }
-                else if (e.code === "KeyT") { wallsSolid = wallsSolid ? 0 : 1; playTone(750, 25, soundOn); }
-                else if (e.code === "KeyC") { skinId = (skinId + 1) % 4; playTone(750, 25, soundOn); }
-                else if (e.code === "KeyH") { headId = (headId + 1) % 3; playTone(750, 25, soundOn); }
-                else if (e.code === "KeyB") { lasersOn = lasersOn ? 0 : 1; playTone(750, 25, soundOn); }
-                else if (e.code === "KeyN") { nameInput = 1; nameBuf = ""; playTone(900, 25, soundOn); }
+                if (e.code === "ArrowUp" || e.code === "KeyW") {difficulty = (difficulty + 3) % 4; playTone(650, 20, soundOn);}
+                else if (e.code === "ArrowDown" || e.code === "KeyS") {difficulty = (difficulty + 1) % 4; playTone(650, 20, soundOn);}
+                else if (e.code === "KeyP") {twoPlayers = twoPlayers ? 0 : 1; playTone(750, 25, soundOn);}
+                else if (e.code === "KeyT") {wallsSolid = wallsSolid ? 0 : 1; playTone(750, 25, soundOn);}
+                else if (e.code === "KeyC") {skinId = (skinId + 1) % 4; playTone(750, 25, soundOn);}
+                else if (e.code === "KeyH") {headId = (headId + 1) % 3; playTone(750, 25, soundOn);}
+                else if (e.code === "KeyB") {lasersOn = lasersOn ? 0 : 1; playTone(750, 25, soundOn);}
+                else if (e.code === "KeyN") {nameInput = 1; nameBuf = ""; playTone(900, 25, soundOn);}
                 else if (e.key === "Enter") startGame();
             } else if (gameState === 1) {
                 const head1 = s1.at(0);
                 if (e.code === "Space" && !shot && s1.length > 4) {
                     s1.length -= 2;
-                    shot = { x: head1.x + d1.x, y: head1.y + d1.y, dx: d1.x, dy: d1.y };
-                    floatMsg = { text: "ВЫСТРЕЛ (-2)!", x: OFF_X + head1.x * CELL, y: OFF_Y + head1.y * CELL - 14, timer: 18 };
+                    shot = {x: head1.x + d1.x, y: head1.y + d1.y, dx: d1.x, dy: d1.y};
+                    floatMsg = {text: "ВЫСТРЕЛ (-2)!", x: OFF_X + head1.x * CELL, y: OFF_Y + head1.y * CELL - 14, timer: 18};
                     playTone(1400, 25, soundOn);
                     return;
                 }
@@ -385,18 +682,21 @@
                     const tu = up1; up1 = dn1; dn1 = tu;
                     const tl = lt1; lt1 = rt1; rt1 = tl;
                 }
-                if (up1 && d1.y !== 1) nd1 = { x: 0, y: -1 };
-                else if (dn1 && d1.y !== -1) nd1 = { x: 0, y: 1 };
-                else if (lt1 && d1.x !== 1) nd1 = { x: -1, y: 0 };
-                else if (rt1 && d1.x !== -1) nd1 = { x: 1, y: 0 };
+                if (up1 && d1.y !== 1) nd1 = {x: 0, y: -1};
+                else if (dn1 && d1.y !== -1) nd1 = {x: 0, y: 1};
+                else if (lt1 && d1.x !== 1) nd1 = {x: -1, y: 0};
+                else if (rt1 && d1.x !== -1) nd1 = {x: 1, y: 0};
                 if (twoPlayers) {
-                    if (e.code === "ArrowUp" && d2.y !== 1) nd2 = { x: 0, y: -1 };
-                    else if (e.code === "ArrowDown" && d2.y !== -1) nd2 = { x: 0, y: 1 };
-                    else if (e.code === "ArrowLeft" && d2.x !== 1) nd2 = { x: -1, y: 0 };
-                    else if (e.code === "ArrowRight" && d2.x !== -1) nd2 = { x: 1, y: 0 };
+                    if (e.code === "ArrowUp" && d2.y !== 1) nd2 = {x: 0, y: -1};
+                    else if (e.code === "ArrowDown" && d2.y !== -1) nd2 = {x: 0, y: 1};
+                    else if (e.code === "ArrowLeft" && d2.x !== 1) nd2 = {x: -1, y: 0};
+                    else if (e.code === "ArrowRight" && d2.x !== -1) nd2 = {x: 1, y: 0};
                 }
             } else if (gameState === 2) {
                 if (e.key === "Enter") gameState = 0;
+            }
+            if (gameState === 0) {
+                saveSnakeProfile();
             }
         });
         window.addEventListener("keyup", function (e) {
@@ -426,11 +726,11 @@
                     shot = null;
                     score1 += 75;
                     spawnSparks(OFF_X + bot.x * CELL + 10, OFF_Y + bot.y * CELL + 10, "#ff5555");
-                    floatMsg = { text: "БОТ УНИЧТОЖЕН +75!", x: OFF_X + bot.x * CELL, y: OFF_Y + bot.y * CELL - 14, timer: 25 };
+                    floatMsg = {text: "БОТ УНИЧТОЖЕН +75!", x: OFF_X + bot.x * CELL, y: OFF_Y + bot.y * CELL - 14, timer: 25};
                     playTone(500, 50, soundOn);
                     if (!achBot) {
                         achBot = true;
-                        achMsg = { text: "ДОСТИЖЕНИЕ: ОХОТНИК НА АНТИВИРУС!", timer: 90 };
+                        achMsg = {text: "ДОСТИЖЕНИЕ: ОХОТНИК НА АНТИВИРУС!", timer: 90};
                     }
                 }
             }
@@ -489,8 +789,8 @@
             }
             portalTimer--;
             if (portalTimer <= 0) {
-                portal1 = { x: 2 + Math.floor(Math.random() * 11), y: 2 + Math.floor(Math.random() * 14) };
-                portal2 = { x: 17 + Math.floor(Math.random() * 11), y: 2 + Math.floor(Math.random() * 14) };
+                portal1 = {x: 2 + Math.floor(Math.random() * 11), y: 2 + Math.floor(Math.random() * 14)};
+                portal2 = {x: 17 + Math.floor(Math.random() * 11), y: 2 + Math.floor(Math.random() * 14)};
                 portalTimer = 360;
                 playTone(1100, 20, soundOn);
             }
@@ -518,7 +818,7 @@
                     for (let k = 1; k < s1.length; k++) {
                         if (s1[k].x === bot.x && s1[k].y === bot.y) {
                             s1.length = k;
-                            floatMsg = { text: "ОТКУСИЛ ХВОСТ!", x: OFF_X + bot.x * CELL, y: OFF_Y + bot.y * CELL - 14, timer: 25 };
+                            floatMsg = {text: "ОТКУСИЛ ХВОСТ!", x: OFF_X + bot.x * CELL, y: OFF_Y + bot.y * CELL - 14, timer: 25};
                             playTone(350, 40, soundOn);
                             break;
                         }
@@ -539,7 +839,7 @@
                 }
             }
             if (tick % step1 === 0) {
-                d1 = { x: nd1.x, y: nd1.y };
+                d1 = {x: nd1.x, y: nd1.y};
                 let nx = head1.x + d1.x;
                 let ny = head1.y + d1.y;
                 if (wallsSolid && ghost1 === 0) {
@@ -555,8 +855,8 @@
                 if (nx >= COLS) nx = 0;
                 if (ny < 0) ny = ROWS - 1;
                 if (ny >= ROWS) ny = 0;
-                if (nx === portal1.x && ny === portal1.y) { nx = portal2.x + d1.x; ny = portal2.y + d1.y; playTone(1300, 25, soundOn); }
-                else if (nx === portal2.x && ny === portal2.y) { nx = portal1.x + d1.x; ny = portal1.y + d1.y; playTone(1300, 25, soundOn); }
+                if (nx === portal1.x && ny === portal1.y) {nx = portal2.x + d1.x; ny = portal2.y + d1.y; playTone(1300, 25, soundOn);}
+                else if (nx === portal2.x && ny === portal2.y) {nx = portal1.x + d1.x; ny = portal1.y + d1.y; playTone(1300, 25, soundOn);}
                 if (nx < 0) nx = COLS - 1;
                 if (nx >= COLS) nx = 0;
                 if (ny < 0) ny = ROWS - 1;
@@ -600,10 +900,10 @@
                     comboTimer1 = 130;
                     const gain = (difficulty + 1) * 10 * combo1 * dashMult;
                     score1 += gain;
-                    floatMsg = { text: "+" + gain + " (x" + (combo1 * dashMult) + ")", x: gx, y: gy - 18, timer: 24 };
+                    floatMsg = {text: "+" + gain + " (x" + (combo1 * dashMult) + ")", x: gx, y: gy - 18, timer: 24};
                     spawnSparks(gx, gy, "#ffff55");
                     playTone(850 + combo1 * 120, 25, soundOn);
-                    food = { x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS) };
+                    food = {x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS)};
                     if (!bonus && Math.random() < 0.45) {
                         bonus = {
                             x: Math.floor(Math.random() * COLS),
@@ -614,56 +914,56 @@
                     }
                     if (combo1 === 3 && !achCombo) {
                         achCombo = true;
-                        achMsg = { text: "ДОСТИЖЕНИЕ: МАСТЕР КОМБО x3!", timer: 90 };
+                        achMsg = {text: "ДОСТИЖЕНИЕ: МАСТЕР КОМБО x3!", timer: 90};
                     }
                 } else if (bonus && nx === bonus.x && ny === bonus.y) {
                     if (bonus.type === 1) {
                         const gain = (difficulty + 1) * 50 * combo1 * dashMult;
                         score1 += gain;
-                        floatMsg = { text: "ЗОЛОТО +" + gain + "!", x: gx, y: gy - 18, timer: 26 };
+                        floatMsg = {text: "ЗОЛОТО +" + gain + "!", x: gx, y: gy - 18, timer: 26};
                         spawnSparks(gx, gy, "#ffff55");
                         playTone(1250, 45, soundOn);
                     } else if (bonus.type === 2) {
                         slow1 = 150; score1 += 15 * dashMult;
-                        floatMsg = { text: "ЗАМЕДЛЕНИЕ!", x: gx, y: gy - 18, timer: 26 };
+                        floatMsg = {text: "ЗАМЕДЛЕНИЕ!", x: gx, y: gy - 18, timer: 26};
                         spawnSparks(gx, gy, "#55ffff");
                         playTone(600, 45, soundOn);
                     } else if (bonus.type === 3) {
                         if (s1.length > 6) s1.length -= 4;
                         else if (s1.length > 3) s1.length = 3;
                         score1 += 20 * dashMult;
-                        floatMsg = { text: "НОЖНИЦЫ -4!", x: gx, y: gy - 18, timer: 26 };
+                        floatMsg = {text: "НОЖНИЦЫ -4!", x: gx, y: gy - 18, timer: 26};
                         spawnSparks(gx, gy, "#55ff55");
                         playTone(1000, 35, soundOn);
                     } else if (bonus.type === 4) {
                         ghost1 = 160; score1 += 25 * dashMult;
-                        floatMsg = { text: "ПРИЗРАК 5с!", x: gx, y: gy - 18, timer: 26 };
+                        floatMsg = {text: "ПРИЗРАК 5с!", x: gx, y: gy - 18, timer: 26};
                         spawnSparks(gx, gy, "#ff55ff");
                         playTone(1150, 45, soundOn);
                     } else if (bonus.type === 5) {
                         magnet1 = 180; score1 += 25 * dashMult;
-                        floatMsg = { text: "МАГНИТ 6с!", x: gx, y: gy - 18, timer: 26 };
+                        floatMsg = {text: "МАГНИТ 6с!", x: gx, y: gy - 18, timer: 26};
                         spawnSparks(gx, gy, "#5555ff");
                         playTone(1100, 40, soundOn);
                     } else {
                         invert1 = 150; score1 += 100 * dashMult;
-                        floatMsg = { text: "ВИРУС +100!", x: gx, y: gy - 18, timer: 26 };
+                        floatMsg = {text: "ВИРУС +100!", x: gx, y: gy - 18, timer: 26};
                         spawnSparks(gx, gy, "#aa00aa");
                         playTone(400, 50, soundOn);
                     }
                     bonus = null;
                 }
-                s1.unshift({ x: nx, y: ny });
+                s1.unshift({x: nx, y: ny});
                 if (!ate) {
                     s1.pop();
                 } else if (s1.length >= 20 && !achLen) {
                     achLen = true;
-                    achMsg = { text: "ДОСТИЖЕНИЕ: МЕГА-ЗМЕЯ (ДЛИНА 20)!", timer: 90 };
+                    achMsg = {text: "ДОСТИЖЕНИЕ: МЕГА-ЗМЕЯ (ДЛИНА 20)!", timer: 90};
                 }
             }
             if (twoPlayers && gameState === 1 && tick % step2 === 0) {
                 const head2 = s2.at(0);
-                d2 = { x: nd2.x, y: nd2.y };
+                d2 = {x: nd2.x, y: nd2.y};
                 let nx = head2.x + d2.x;
                 let ny = head2.y + d2.y;
                 if (wallsSolid && ghost2 === 0) {
@@ -678,8 +978,8 @@
                 if (nx >= COLS) nx = 0;
                 if (ny < 0) ny = ROWS - 1;
                 if (ny >= ROWS) ny = 0;
-                if (nx === portal1.x && ny === portal1.y) { nx = portal2.x + d2.x; ny = portal2.y + d2.y; }
-                else if (nx === portal2.x && ny === portal2.y) { nx = portal1.x + d2.x; ny = portal1.y + d2.y; }
+                if (nx === portal1.x && ny === portal1.y) {nx = portal2.x + d2.x; ny = portal2.y + d2.y;}
+                else if (nx === portal2.x && ny === portal2.y) {nx = portal1.x + d2.x; ny = portal1.y + d2.y;}
                 if (nx < 0) nx = COLS - 1;
                 if (nx >= COLS) nx = 0;
                 if (ny < 0) ny = ROWS - 1;
@@ -714,17 +1014,17 @@
                     score2 += (difficulty + 1) * 10;
                     spawnSparks(OFF_X + nx * CELL + 10, OFF_Y + ny * CELL + 10, "#55ffff");
                     playTone(900, 25, soundOn);
-                    food = { x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS) };
+                    food = {x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS)};
                 } else if (bonus && nx === bonus.x && ny === bonus.y) {
                     if (bonus.type === 1) score2 += (difficulty + 1) * 50;
-                    else if (bonus.type === 2) { slow2 = 150; score2 += 15; }
-                    else if (bonus.type === 3) { if (s2.length > 6) s2.length -= 4; score2 += 20; }
-                    else if (bonus.type === 4) { ghost2 = 160; score2 += 25; }
+                    else if (bonus.type === 2) {slow2 = 150; score2 += 15;}
+                    else if (bonus.type === 3) {if (s2.length > 6) s2.length -= 4; score2 += 20;}
+                    else if (bonus.type === 4) {ghost2 = 160; score2 += 25;}
                     else score2 += 50;
                     bonus = null;
                     playTone(1150, 35, soundOn);
                 }
-                s2.unshift({ x: nx, y: ny });
+                s2.unshift({x: nx, y: ny});
                 if (!ate) s2.pop();
             }
             if (bonus) {
@@ -760,10 +1060,10 @@
                 ctx.fillRect(px + 14, py - 2, 4, 5);
             }
             ctx.fillStyle = "#aa0000";
-            if (dx === 1) { ctx.fillRect(px + 13, py + 5, 3, 3); ctx.fillRect(px + 13, py + 12, 3, 3); }
-            else if (dx === -1) { ctx.fillRect(px + 4, py + 5, 3, 3); ctx.fillRect(px + 4, py + 12, 3, 3); }
-            else if (dy === -1) { ctx.fillRect(px + 5, py + 4, 3, 3); ctx.fillRect(px + 12, py + 4, 3, 3); }
-            else { ctx.fillRect(px + 5, py + 13, 3, 3); ctx.fillRect(px + 12, py + 13, 3, 3); }
+            if (dx === 1) {ctx.fillRect(px + 13, py + 5, 3, 3); ctx.fillRect(px + 13, py + 12, 3, 3);}
+            else if (dx === -1) {ctx.fillRect(px + 4, py + 5, 3, 3); ctx.fillRect(px + 4, py + 12, 3, 3);}
+            else if (dy === -1) {ctx.fillRect(px + 5, py + 4, 3, 3); ctx.fillRect(px + 12, py + 4, 3, 3);}
+            else {ctx.fillRect(px + 5, py + 13, 3, 3); ctx.fillRect(px + 12, py + 13, 3, 3);}
             if (nearF || (t % 20 < 6)) {
                 ctx.strokeStyle = "#ff5555";
                 const cx = px + 10, cy = py + 10;
@@ -946,6 +1246,7 @@
                 drawText("БОНУСЫ: [$]+50 [S]ЛЁД [X]-4 [G]ПРИЗРАК [M]МАГНИТ [?]+100", 125, 346, "#55ff55", 11);
                 drawText("В ИГРЕ: [SPACE] ЛАЗЕР (-2 ХВОСТА) | [SHIFT] РЫВОК x2", 135, 366, "#55ff55", 11);
                 drawText("НАЖМИТЕ [ENTER] ДЛЯ СТАРТА", 320, 404, "#ffff55", 14, "center");
+                drawText("[Y] ПЕРЕНОС ПРОФИЛЯ", 320, 428, "#55ffff", 11, "center");
                 if (nameInput) {
                     ctx.fillStyle = "#000000";
                     ctx.fillRect(140, 210, 360, 65);
