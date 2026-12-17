@@ -100,11 +100,18 @@
     <canvas id="game" width="640" height="480"></canvas>
     <div class="hint">Управление: [A/D] или [←/→] — бег | [Shift/W] — рывок | [S/Пробел] — сдать в деканат (от 8 долгов)
         | [0] — настройки | [L] — лидеры</div>
-
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
         const SUPABASE_URL = "https://ogafadggumftzmpkfteh.supabase.co";
         const SUPABASE_KEY = "sb_publishable_WYAcDw0dbkYAESWq61ZHSg_7UyC8wju";
+
+        const supabaseClient = window.supabase.createClient(
+            SUPABASE_URL,
+            SUPABASE_KEY
+        );
+
+        let currentUserId = null;
+        let cloudReady = false;
 
         const canvas = document.getElementById("game");
         const ctx = canvas.getContext("2d");
@@ -172,67 +179,97 @@
             } catch (e) { }
         }
 
-        let cloudClient = null;
-        let cloudUserId = null;
-        let cloudReady = Promise.resolve(false);
-
         async function syncOnlineLeaderboard(course) {
+            if (!currentUserId) return;
+
             try {
-                const ready = await cloudReady;
-                if (!ready || !cloudClient) return;
-                const {data, error} = await cloudClient
+                const {data, error} = await supabaseClient
                     .from("game_scores")
                     .select("name, score")
                     .eq("course", course)
                     .order("score", {ascending: false})
                     .order("created_at", {ascending: true})
                     .limit(5);
+
                 if (error) throw error;
+
                 for (let r = 0; r < 5; r++) {
                     board[course][r] = data[r]
-                        ? {name: String(data[r].name).slice(0, 12), score: Number(data[r].score) || 0}
+                        ? {
+                            name: String(data[r].name).slice(0, 12),
+                            score: Number(data[r].score) || 0
+                        }
                         : {name: "---", score: 0};
                 }
+
                 saveLocalBoard();
+
             } catch (e) {
-                console.warn("Не удалось загрузить онлайн-рейтинг:", e);
+                console.error("Ошибка загрузки рекордов:", e);
             }
         }
 
         async function submitScore(course, name, sc) {
             if (sc <= 0) return;
-            const cleanName = (name && name.trim().length > 0) ? name.trim().slice(0, 12) : "ДЕНИС";
+
+            const cleanName = (name && name.trim().length > 0)
+                ? name.trim().slice(0, 12)
+                : "ДЕНИС";
+
+            // Сначала обновляем локальную таблицу
             let pos = -1;
+
             for (let r = 0; r < 5; r++) {
                 if (sc > board[course][r].score) {
                     pos = r;
                     break;
                 }
             }
+
             if (pos !== -1) {
                 for (let r = 4; r > pos; r--) {
-                    board[course][r] = {name: board[course][r - 1].name, score: board[course][r - 1].score};
+                    board[course][r] = {
+                        name: board[course][r - 1].name,
+                        score: board[course][r - 1].score
+                    };
                 }
-                board[course][pos] = {name: cleanName, score: sc};
+
+                board[course][pos] = {
+                    name: cleanName,
+                    score: sc
+                };
+
                 saveLocalBoard();
             }
+
+            // Отправляем рекорд в Supabase
             try {
-                const ready = await cloudReady;
-                if (!ready || !cloudClient || !cloudUserId) return;
-                const {error} = await cloudClient.from("game_scores").insert({
-                    player_id: cloudUserId,
-                    name: cleanName,
-                    course: course,
-                    score: sc
-                });
+                await ensureCloudAuth();
+
+                const {error} = await supabaseClient
+                    .from("game_scores")
+                    .insert({
+                        player_id: currentUserId,
+                        name: cleanName,
+                        course: course,
+                        score: sc
+                    });
+
                 if (error) throw error;
+
                 await syncOnlineLeaderboard(course);
+
+                console.log("Рекорд сохранён в облаке!");
+
             } catch (e) {
-                console.warn("Не удалось отправить рекорд на сервер:", e);
+                console.error("Ошибка отправки рекорда:", e);
             }
         }
 
         loadLocalBoard();
+        for (let c = 0; c < 4; c++) {
+            syncOnlineLeaderboard(c);
+        }
 
         let profile = {
             name: "ДЕНИС",
@@ -256,68 +293,11 @@
             try {
                 localStorage.setItem("st_profile_v2", JSON.stringify(profile));
             } catch (e) { }
-            if (cloudClient && cloudUserId) {
-                cloudClient.from("player_profiles").upsert({
-                    player_id: cloudUserId,
-                    profile: profile,
-                    updated_at: new Date().toISOString()
-                }, {onConflict: "player_id"}).then(({error}) => {
-                    if (error) console.warn("Не удалось сохранить настройки на сервере:", error);
-                });
+
+            if (currentUserId) {
+                saveProfileToCloud();
             }
         }
-
-        async function initializeCloud() {
-            try {
-                if (!window.supabase || !window.supabase.createClient) throw new Error("Не загрузилась библиотека Supabase.");
-                cloudClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-                    auth: {persistSession: true, autoRefreshToken: true, detectSessionInUrl: false}
-                });
-                let {data: sessionData, error: sessionError} = await cloudClient.auth.getSession();
-                if (sessionError) throw sessionError;
-                if (!sessionData.session) {
-                    const result = await cloudClient.auth.signInAnonymously();
-                    if (result.error) throw result.error;
-                    sessionData = {session: result.data.session};
-                }
-                cloudUserId = sessionData.session.user.id;
-
-                const {data: remoteProfile, error: profileError} = await cloudClient
-                    .from("player_profiles").select("profile").eq("player_id", cloudUserId).maybeSingle();
-                if (profileError) throw profileError;
-                if (remoteProfile && remoteProfile.profile) {
-                    const rp = remoteProfile.profile;
-                    if (rp.name) profile.name = rp.name;
-                    if (typeof rp.soundOn === "number") profile.soundOn = rp.soundOn;
-                    if (typeof rp.variant === "number") profile.variant = rp.variant;
-                    if (typeof rp.speedLevel === "number") profile.speedLevel = rp.speedLevel;
-                    if (typeof rp.profType === "number") profile.profType = rp.profType;
-                    try {
-                        state.variant = profile.variant;
-                        state.soundOn = profile.soundOn;
-                        state.speedLevel = profile.speedLevel;
-                        state.profType = profile.profType;
-                        state.playerName = profile.name;
-                        state.presetIdx = Math.max(0, PRESET_NAMES.indexOf(profile.name));
-                    } catch (e) { /* состояние игры ещё не создано */ }
-                } else {
-                    const {error} = await cloudClient.from("player_profiles").upsert({
-                        player_id: cloudUserId,
-                        profile: profile,
-                        updated_at: new Date().toISOString()
-                    }, {onConflict: "player_id"});
-                    if (error) throw error;
-                }
-                return true;
-            } catch (e) {
-                console.warn("Облачное сохранение пока недоступно:", e);
-                return false;
-            }
-        }
-        cloudReady = initializeCloud();
-        cloudReady.then((ready) => {
-            if (ready) for (let c = 0; c < 4; c++) syncOnlineLeaderboard(c);
-        });
 
         function bar(x1, y1, x2, y2, fillCol, strokeCol) {
             ctx.fillStyle = fillCol;
@@ -632,6 +612,210 @@
             leaderboardOpen: 0,
             leaderboardTab: 2
         };
+        async function ensureCloudAuth() {
+            const {data: {session}, error: sessionError} =
+                await supabaseClient.auth.getSession();
+
+            if (sessionError) throw sessionError;
+
+            if (session && session.user) {
+                currentUserId = session.user.id;
+                return currentUserId;
+            }
+
+            const {data, error} =
+                await supabaseClient.auth.signInAnonymously();
+
+            if (error) throw error;
+
+            currentUserId = data.user.id;
+            return currentUserId;
+        }
+
+
+        function applyProfile(p) {
+            if (p.name) profile.name = String(p.name).slice(0, 12);
+            if (typeof p.soundOn === "number") profile.soundOn = p.soundOn;
+            if (typeof p.variant === "number") profile.variant = p.variant;
+            if (typeof p.speedLevel === "number") profile.speedLevel = p.speedLevel;
+            if (typeof p.profType === "number") profile.profType = p.profType;
+
+            state.playerName = profile.name;
+            state.soundOn = profile.soundOn;
+            state.variant = profile.variant;
+            state.speedLevel = profile.speedLevel;
+            state.profType = profile.profType;
+            state.presetIdx = Math.max(0, PRESET_NAMES.indexOf(profile.name));
+
+            try {
+                localStorage.setItem("st_profile_v2", JSON.stringify(profile));
+            } catch (e) { }
+        }
+
+
+        async function saveProfileToCloud() {
+            if (!currentUserId) return;
+
+            const {error} = await supabaseClient
+                .from("player_profiles")
+                .upsert({
+                    player_id: currentUserId,
+                    profile: {...profile},
+                    updated_at: new Date().toISOString()
+                }, {
+                    onConflict: "player_id"
+                });
+
+            if (error) {
+                console.error("Ошибка сохранения профиля:", error);
+            }
+        }
+
+
+        async function initCloud() {
+            try {
+                await ensureCloudAuth();
+
+                const {data, error} = await supabaseClient
+                    .from("player_profiles")
+                    .select("profile")
+                    .eq("player_id", currentUserId)
+                    .maybeSingle();
+
+                if (error) throw error;
+
+                if (data && data.profile) {
+                    applyProfile(data.profile);
+                } else {
+                    await saveProfileToCloud();
+                }
+
+                cloudReady = true;
+                console.log("Облачное сохранение подключено!");
+
+            } catch (e) {
+                console.error("Ошибка подключения Supabase:", e);
+            }
+        }
+
+        initCloud();
+        // Преобразование байтов в шестнадцатеричную строку
+        function bytesToHex(bytes) {
+            return Array.from(bytes)
+                .map(b => b.toString(16).padStart(2, "0"))
+                .join("");
+        }
+
+
+        // Создание SHA-256 хеша кода
+        async function hashTransferToken(token) {
+            const data = new TextEncoder().encode(token);
+            const hash = await crypto.subtle.digest("SHA-256", data);
+
+            return bytesToHex(new Uint8Array(hash));
+        }
+
+
+        // Создание кода на старом компьютере
+        async function createTransferCode() {
+            try {
+                await ensureCloudAuth();
+
+                // Сначала сохраняем актуальный профиль
+                await saveProfileToCloud();
+
+                // Генерируем случайный код
+                const bytes = crypto.getRandomValues(new Uint8Array(8));
+                const token = bytesToHex(bytes);
+                const tokenHash = await hashTransferToken(token);
+
+                const {error} = await supabaseClient.rpc(
+                    "create_player_transfer",
+                    {p_token_hash: tokenHash}
+                );
+
+                if (error) throw error;
+
+                alert(
+                    "КОД ПЕРЕНОСА:\n\n" +
+                    token +
+                    "\n\nВведи этот код на новом компьютере.\n" +
+                    "Код действует 15 минут и используется один раз."
+                );
+
+            } catch (e) {
+                console.error("Ошибка создания кода:", e);
+                alert("Не удалось создать код переноса. Проверь подключение к интернету.");
+            }
+        }
+
+
+        // Использование кода на новом компьютере
+        async function claimTransferCode() {
+            const token = prompt("Введи код переноса со старого компьютера:");
+
+            if (!token) return;
+
+            const cleanToken = token.trim().toLowerCase();
+
+            if (!/^[0-9a-f]{16}$/.test(cleanToken)) {
+                alert("Неверный формат кода!");
+                return;
+            }
+
+            try {
+                await ensureCloudAuth();
+
+                const tokenHash = await hashTransferToken(cleanToken);
+
+                const {error} = await supabaseClient.rpc(
+                    "claim_player_transfer",
+                    {p_token_hash: tokenHash}
+                );
+
+                if (error) throw error;
+
+                // Загружаем перенесённый профиль
+                const {data, error: profileError} = await supabaseClient
+                    .from("player_profiles")
+                    .select("profile")
+                    .eq("player_id", currentUserId)
+                    .maybeSingle();
+
+                if (profileError) throw profileError;
+
+                if (data && data.profile) {
+                    applyProfile(data.profile);
+                }
+
+                // Обновляем рекорды
+                for (let c = 0; c < 4; c++) {
+                    await syncOnlineLeaderboard(c);
+                }
+
+                alert("Профиль и рекорды успешно перенесены!");
+
+            } catch (e) {
+                console.error("Ошибка переноса:", e);
+                alert("Не удалось перенести профиль. Возможно, код неверный, истёк или уже использован.");
+            }
+        }
+
+
+        // Обработка выбора действия
+        async function handleTransferKey() {
+            const create = confirm(
+                "ПЕРЕНОС ПРОФИЛЯ\n\n" +
+                "ОК — создать код на ЭТОМ компьютере.\n\n" +
+                "ОТМЕНА — ввести код с ДРУГОГО компьютера."
+            );
+
+            if (create) {
+                await createTransferCode();
+            } else {
+                await claimTransferCode();
+            }
+        }
         const COUNT = 54;
         const items = [];
         for (let i = 0; i < COUNT; i++) {
@@ -760,6 +944,16 @@
                     state.cheatBuffer += e.key;
                     state.cheatError = 0;
                 }
+                return;
+            }
+            if (
+                e.code === "KeyT" &&
+                !e.repeat &&
+                !state.settingsOpen &&
+                !state.leaderboardOpen &&
+                (state.gameState === 0 || state.gameState === 2)
+            ) {
+                handleTransferKey();
                 return;
             }
             keysDown[e.code] = true;
